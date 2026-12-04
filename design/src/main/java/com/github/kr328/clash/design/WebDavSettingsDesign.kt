@@ -29,6 +29,8 @@ class WebDavSettingsDesign(
         get() = binding.root
 
     init {
+        binding.surface = surface
+
         binding.activityBarLayout.applyFrom(context)
 
         binding.scrollRoot.bindAppBarElevation(binding.activityBarLayout)

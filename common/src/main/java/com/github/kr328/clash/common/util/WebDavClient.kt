@@ -1,10 +1,10 @@
 package com.github.kr328.clash.common.util
 
+import android.util.Base64
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
-import java.util.Base64
 
 class WebDavClient(
     private val baseUrl: String,
@@ -12,7 +12,7 @@ class WebDavClient(
     private val password: String,
 ) {
     private fun basicAuthorization(): String {
-        val token = Base64.getEncoder().encodeToString("$username:$password".toByteArray())
+        val token = Base64.encodeToString("$username:$password".toByteArray(), Base64.NO_WRAP)
 
         return "Basic $token"
     }
