@@ -330,4 +330,19 @@
     <string name="override_destination">Override Destination</string>
     <string name="import_from_qr_no_permission">Доступ к камере ограничен. Разрешите его в настройках.</string>
     <string name="import_from_qr_exception">Произошла не обрабатываемая системная ошибка.</string>
+
+    <string name="webdav_sync">Синхронизация WebDAV</string>
+    <string name="webdav_server">Сервер WebDAV</string>
+    <string name="webdav_url">Адрес сервера</string>
+    <string name="webdav_username">Имя пользователя</string>
+    <string name="webdav_password">Пароль</string>
+    <string name="webdav_sync_now">Синхронизировать сейчас</string>
+    <string name="webdav_syncing">Синхронизация…</string>
+    <string name="webdav_last_sync">Последняя синхронизация: %s</string>
+    <string name="webdav_sync_result">Синхронизация завершена · обновлено: %1$d, создано: %2$d, ошибок: %3$d</string>
+    <string name="webdav_sync_failed">Ошибка синхронизации: %s</string>
+    <string name="webdav_not_configured">Адрес сервера WebDAV не указан</string>
+    <string name="webdav_no_backup">На WebDAV не найден файл резервной копии</string>
+    <string name="webdav_no_subscription">В резервной копии не найдены подписки</string>
+    <string name="webdav_tips">Синхронизация подписок из резервной копии Clash Verge Rev на сервере WebDAV. Профили сопоставляются по имени: существующие обновляются, новые создаются.</string>
 </resources>
