@@ -35,7 +35,7 @@ class WebDavSettingsDesign(
 
         binding.scrollRoot.bindAppBarElevation(binding.activityBarLayout)
 
-        preferenceScreen(context) {
+        val screen = preferenceScreen(context) {
             category(R.string.webdav_server)
 
             editableText(
@@ -81,6 +81,8 @@ class WebDavSettingsDesign(
 
             tips(R.string.webdav_tips)
         }
+
+        binding.content.addView(screen.root)
     }
 
     fun setSyncing(syncing: Boolean) {
