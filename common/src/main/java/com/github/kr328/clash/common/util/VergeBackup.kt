@@ -10,6 +10,10 @@ data class VergeProfile(
 )
 
 object VergeBackup {
+    // Directory Verge creates under the configured WebDAV URL to store backups
+    // (clash-verge-rev/src-tauri/src/utils/dirs.rs BACKUP_DIR)
+    const val BACKUP_DIR = "clash-verge-rev-backup"
+
     fun parseRemoteProfiles(zip: ByteArray): List<VergeProfile> {
         ZipInputStream(ByteArrayInputStream(zip)).use { stream ->
             while (true) {

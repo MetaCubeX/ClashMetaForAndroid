@@ -35,7 +35,7 @@ interface NullableTextAdapter<T> {
             }
 
             override fun to(text: String?): String {
-                return text ?: ""
+                return text?.trim() ?: ""
             }
         }
     }

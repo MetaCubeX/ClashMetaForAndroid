@@ -45,9 +45,13 @@ class WebDavSettingsActivity : BaseActivity<WebDavSettingsDesign>() {
         design.setSyncing(true)
 
         try {
-            val client = WebDavClient(url, uiStore.webdavUsername, uiStore.webdavPassword)
+            val client = WebDavClient(
+                url,
+                uiStore.webdavUsername.trim(),
+                uiStore.webdavPassword.trim()
+            )
 
-            val latest = withContext(Dispatchers.IO) { client.listBackupFiles().lastOrNull() }
+            val latest = withContext(Dispatchers.IO) { listLatestBackup(client) }
                 ?: throw FileNotFoundException(getString(R.string.webdav_no_backup))
 
             val zip = withContext(Dispatchers.IO) { client.download(latest) }
@@ -110,5 +114,18 @@ class WebDavSettingsActivity : BaseActivity<WebDavSettingsDesign>() {
         } finally {
             design.setSyncing(false)
         }
+    }
+
+    // Verge stores backups in a "clash-verge-rev-backup" subdirectory under the
+    // configured WebDAV URL; fall back to it when the URL itself has no backups
+    private fun listLatestBackup(client: WebDavClient): String? {
+        val root = runCatching { client.listBackupFiles() }
+
+        val files = root.getOrDefault(emptyList()).ifEmpty {
+            runCatching { client.listBackupFiles(VergeBackup.BACKUP_DIR) }
+                .getOrElse { root.getOrThrow() }
+        }
+
+        return files.lastOrNull()
     }
 }
