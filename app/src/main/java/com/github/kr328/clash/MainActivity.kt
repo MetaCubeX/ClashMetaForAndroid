@@ -94,12 +94,8 @@ class MainActivity : BaseActivity<MainDesign>() {
         val state = withClash {
             queryTunnelState()
         }
-        val providers = withClash {
-            queryProviders()
-        }
 
         setMode(state.mode)
-        setHasProviders(providers.isNotEmpty())
 
         withProfile {
             setProfileName(queryActive()?.name)

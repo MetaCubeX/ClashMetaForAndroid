@@ -136,6 +136,8 @@ object Clash {
     fun fetchAndValid(
         path: File,
         url: String,
+        profileName: String,
+        script: String,
         force: Boolean,
         reportStatus: (FetchStatus) -> Unit
     ): CompletableDeferred<Unit> {
@@ -160,14 +162,16 @@ object Clash {
                 },
                 path.absolutePath,
                 url,
+                profileName,
+                script,
                 force
             )
         }
     }
 
-    fun load(path: File): CompletableDeferred<Unit> {
+    fun load(path: File, profileName: String, script: String): CompletableDeferred<Unit> {
         return CompletableDeferred<Unit>().apply {
-            Bridge.nativeLoad(this, path.absolutePath)
+            Bridge.nativeLoad(this, path.absolutePath, profileName, script)
         }
     }
 

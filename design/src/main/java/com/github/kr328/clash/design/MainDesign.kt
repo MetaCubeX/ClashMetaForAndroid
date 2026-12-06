@@ -60,12 +60,6 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         }
     }
 
-    suspend fun setHasProviders(has: Boolean) {
-        withContext(Dispatchers.Main) {
-            binding.hasProviders = has
-        }
-    }
-
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {
             val binding = DesignAboutBinding.inflate(context.layoutInflater).apply {

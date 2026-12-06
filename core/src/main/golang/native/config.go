@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"cfa/native/config"
+	"cfa/native/extension"
 )
 
 type remoteValidCallback struct {
@@ -24,29 +25,37 @@ type ageKeyPair struct {
 }
 
 //export fetchAndValid
-func fetchAndValid(callback unsafe.Pointer, path, url C.c_string, force C.int) {
-	go func(path, url string, callback unsafe.Pointer) {
+func fetchAndValid(callback unsafe.Pointer, path, url, profileName, script C.c_string, force C.int) {
+	go func(path, url, profileName, script string, callback unsafe.Pointer) {
 		cb := &remoteValidCallback{callback: callback}
 
-		err := config.FetchAndValid(path, url, force != 0, cb.reportStatus)
+		err := config.FetchAndValid(path, url, profileName, script, force != 0, cb.reportStatus)
 
 		C.fetch_complete(callback, marshalString(err))
 
 		C.release_object(callback)
 
 		runtime.GC()
-	}(C.GoString(path), C.GoString(url), callback)
+	}(C.GoString(path), C.GoString(url), C.GoString(profileName), C.GoString(script), callback)
 }
 
 //export load
-func load(completable unsafe.Pointer, path C.c_string) {
-	go func(path string) {
-		C.complete(completable, marshalString(config.Load(path)))
+func load(completable unsafe.Pointer, path, profileName, script C.c_string) {
+	go func(path, profileName, script string) {
+		C.complete(completable, marshalString(config.Load(path, profileName, script)))
 
 		C.release_object(completable)
 
 		runtime.GC()
-	}(C.GoString(path))
+	}(C.GoString(path), C.GoString(profileName), C.GoString(script))
+}
+
+//export validateScript
+func validateScript(script, path, name C.c_string) *C.char {
+	if path != nil {
+		return marshalString(config.ValidateProfileScript(C.GoString(path), C.GoString(name), C.GoString(script)))
+	}
+	return marshalString(extension.Validate(C.GoString(script)))
 }
 
 //export readOverride

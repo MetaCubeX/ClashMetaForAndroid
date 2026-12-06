@@ -215,27 +215,43 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativePatchSelector(JNIEnv *env, 
 
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeLoad(JNIEnv *env, jobject thiz,
-                                                          jobject completable, jstring path) {
+                                                          jobject completable, jstring path,
+                                                          jstring profile_name, jstring script) {
     TRACE_METHOD();
 
     jobject _completable = new_global(completable);
     scoped_string _path = get_string(path);
 
-    load(_completable, _path);
+    scoped_string _name = get_string(profile_name);
+    scoped_string _script = get_string(script);
+    load(_completable, _path, _name, _script);
 }
 
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeFetchAndValid(JNIEnv *env, jobject thiz,
                                                                     jobject callback,
                                                                     jstring path,
-                                                                    jstring url, jboolean force) {
+                                                                    jstring url, jstring profile_name,
+                                                                    jstring script, jboolean force) {
     TRACE_METHOD();
 
     jobject _completable = new_global(callback);
     scoped_string _path = get_string(path);
     scoped_string _url = get_string(url);
 
-    fetchAndValid(_completable, _path, _url, force);
+    scoped_string _name = get_string(profile_name);
+    scoped_string _script = get_string(script);
+    fetchAndValid(_completable, _path, _url, _name, _script, force);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeValidateScript(JNIEnv *env, jobject thiz,
+                                                                     jstring script, jstring path, jstring name) {
+    scoped_string _script = get_string(script);
+    scoped_string _path = path ? get_string(path) : NULL;
+    scoped_string _name = name ? get_string(name) : NULL;
+    scoped_string error = validateScript(_script, _path, _name);
+    return error ? new_string(error) : NULL;
 }
 
 JNIEXPORT void JNICALL

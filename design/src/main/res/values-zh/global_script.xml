@@ -1,0 +1,19 @@
+<resources>
+    <string name="global_extension_script">全局扩展脚本</string>
+    <string name="script_github_url">GitHub 文件地址（可选）</string>
+    <string name="script_fetch">从 GitHub 拉取</string>
+    <string name="script_fetching">正在拉取脚本…</string>
+    <string name="script_fetched">已拉取脚本，保存后生效。</string>
+    <string name="script_invalid_url">请输入公开的 GitHub 文件地址（blob 或 raw）。</string>
+    <string name="script_invalid_file">脚本须为 UTF-8 编码的 JavaScript 文件，最大 1 MiB。</string>
+    <string name="script_empty">请粘贴脚本或从 GitHub 拉取。</string>
+    <string name="scripts_entry_summary">管理多份脚本，选择一份应用到所有订阅</string>
+    <string name="providers_origin">下方的节点列表和规则集由当前订阅及启用的全局脚本定义。启动 Clash 后会显示已加载的资源，点资源右侧的更新按钮可重新下载。</string>
+    <string name="scripts_empty">点“新建”添加第一份全局脚本。</string>
+    <string name="script_name">脚本名称</string>
+    <string name="script_new">新建脚本</string>
+    <string name="script_edit_named">编辑 %1$s</string>
+    <string name="script_duplicate_name">已有同名脚本，请换一个名称。</string>
+    <string name="script_delete_confirm">从本机删除“%1$s”？</string>
+    <string name="script_enable_all">启用全局脚本</string>
+</resources>

@@ -61,7 +61,7 @@ afterEvaluate {
     val downloadGeoFilesTask = tasks["downloadGeoFiles"]
 
     tasks.forEach {
-        if (it.name.startsWith("assemble")) {
+        if (it.name.startsWith("merge") && it.name.endsWith("Assets")) {
             it.dependsOn(downloadGeoFilesTask)
         }
     }

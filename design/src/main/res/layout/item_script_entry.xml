@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="12dp">
+    <RadioButton android:id="@+id/script_choice" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1"
+        android:minHeight="52dp" android:maxLines="2" android:ellipsize="end" />
+    <ImageButton android:id="@+id/script_edit" android:layout_width="48dp" android:layout_height="48dp"
+        android:padding="12dp" android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/edit" android:src="@drawable/ic_baseline_edit" />
+</LinearLayout>

@@ -6,15 +6,14 @@ import com.github.kr328.clash.core.model.Provider
 import com.github.kr328.clash.design.adapter.ProviderAdapter
 import com.github.kr328.clash.design.databinding.DesignProvidersBinding
 import com.github.kr328.clash.design.util.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 class ProvidersDesign(
     context: Context,
     providers: List<Provider>,
 ) : Design<ProvidersDesign.Request>(context) {
     sealed class Request {
-        data class Update(val index: Int, val provider: Provider) : Request()
+        object Scripts : Request()
+        data class Update(val provider: Provider, val complete: (Boolean) -> Unit) : Request()
     }
 
     private val binding = DesignProvidersBinding
@@ -23,24 +22,32 @@ class ProvidersDesign(
     override val root: View
         get() = binding.root
 
-    private val adapter = ProviderAdapter(context, providers) { index, provider ->
-        requests.trySend(Request.Update(index, provider))
-    }
-
-    fun updateElapsed() {
-        adapter.updateElapsed()
-    }
-
-    suspend fun notifyUpdated(index: Int) {
-        withContext(Dispatchers.Main) {
-            adapter.notifyUpdated(index)
+    private fun createAdapter(providers: List<Provider>): ProviderAdapter =
+        ProviderAdapter(context, providers) { index, provider ->
+            requestUpdate(index, provider)
         }
+
+    private var adapter: ProviderAdapter = createAdapter(providers)
+
+    private fun requestUpdate(index: Int, provider: Provider) {
+        val current = adapter
+        requests.trySend(Request.Update(provider) { success ->
+            if (current === adapter) {
+                if (success) current.notifyChanged(index) else current.notifyUpdated(index)
+            }
+        })
     }
 
-    suspend fun notifyChanged(index: Int) {
-        withContext(Dispatchers.Main) {
-            adapter.notifyChanged(index)
-        }
+    fun openScripts() { requests.trySend(Request.Scripts) }
+
+    fun updateElapsed() = adapter.updateElapsed()
+
+    fun setProviders(providers: List<Provider>) {
+        binding.updateView.visibility = if (providers.any { it.vehicleType != Provider.VehicleType.Inline })
+            View.VISIBLE else View.GONE
+        if (adapter.states.map { it.provider } == providers) return
+        adapter = createAdapter(providers)
+        binding.recyclerList.adapter = adapter
     }
 
     init {
@@ -48,15 +55,16 @@ class ProvidersDesign(
 
         binding.activityBarLayout.applyFrom(context)
 
-        binding.mainList.recyclerList.bindAppBarElevation(binding.activityBarLayout)
-        binding.mainList.recyclerList.applyLinearAdapter(context, adapter)
+        binding.recyclerList.bindAppBarElevation(binding.activityBarLayout)
+        binding.recyclerList.applyLinearAdapter(context, adapter)
+        setProviders(providers)
     }
 
     fun requestUpdateAll() {
-        adapter.states.filter { !it.updating }.forEachIndexed { index, state ->
-            state.updating = true
-            if (state.provider.vehicleType != Provider.VehicleType.Inline) {
-                requests.trySend(Request.Update(index, state.provider))
+        adapter.states.forEachIndexed { index, state ->
+            if (!state.updating && state.provider.vehicleType != Provider.VehicleType.Inline) {
+                state.updating = true
+                requestUpdate(index, state.provider)
             }
         }
     }

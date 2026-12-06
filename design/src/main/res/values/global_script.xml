@@ -1,0 +1,20 @@
+<resources>
+    <string name="global_extension_script">Global extension script</string>
+    <string name="script_github_url">GitHub file URL (optional)</string>
+    <string name="script_fetch">Fetch from GitHub</string>
+    <string name="script_fetching">Fetching script…</string>
+    <string name="script_fetched">Script fetched. Save to apply.</string>
+    <string name="script_invalid_url">Enter a public GitHub file URL (blob or raw).</string>
+    <string name="script_invalid_file">The script must be a UTF-8 JavaScript file of 1 MiB or less.</string>
+    <string name="script_empty">Paste a script or fetch one from GitHub.</string>
+    <string name="script_body_hint" translatable="false">"function main(config, profileName) {\n    return config\n}"</string>
+    <string name="scripts_entry_summary">Manage scripts and choose one for all profiles</string>
+    <string name="providers_origin">The active profile and its global script define the proxy lists and rule sets shown below. Start Clash to view them. Refresh a remote resource to download its latest contents.</string>
+    <string name="scripts_empty">Add a script to use it across profiles.</string>
+    <string name="script_name">Script name</string>
+    <string name="script_new">New script</string>
+    <string name="script_edit_named">Edit %1$s</string>
+    <string name="script_duplicate_name">Choose a different script name.</string>
+    <string name="script_delete_confirm">Delete “%1$s” from this device?</string>
+    <string name="script_enable_all">Enable global script</string>
+</resources>

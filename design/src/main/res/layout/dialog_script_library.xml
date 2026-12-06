@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <androidx.appcompat.widget.SwitchCompat android:id="@+id/script_enabled"
+        android:layout_width="match_parent" android:layout_height="48dp"
+        android:layout_marginStart="24dp" android:layout_marginEnd="24dp"
+        android:text="@string/script_enable_all" />
+    <ListView android:id="@+id/script_list" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_weight="1" android:divider="@null" />
+    <TextView android:id="@+id/script_empty_message" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:padding="24dp" android:text="@string/scripts_empty" />
+</LinearLayout>

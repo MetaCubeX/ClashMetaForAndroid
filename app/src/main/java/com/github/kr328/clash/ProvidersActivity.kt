@@ -1,6 +1,5 @@
 package com.github.kr328.clash
 
-import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.design.ProvidersDesign
 import com.github.kr328.clash.design.util.showExceptionToast
@@ -13,7 +12,7 @@ import com.github.kr328.clash.design.R
 
 class ProvidersActivity : BaseActivity<ProvidersDesign>() {
     override suspend fun main() {
-        val providers = withClash { queryProviders().sorted() }
+        val providers = if (clashRunning) withClash { queryProviders().sorted() } else emptyList()
         val design = ProvidersDesign(this, providers)
 
         setContentDesign(design)
@@ -24,20 +23,14 @@ class ProvidersActivity : BaseActivity<ProvidersDesign>() {
             select<Unit> {
                 events.onReceive {
                     when (it) {
-                        Event.ProfileLoaded -> {
-                            val newList = withClash { queryProviders().sorted() }
-
-                            if (newList != providers) {
-                                startActivity(ProvidersActivity::class.intent)
-
-                                finish()
-                            }
-                        }
+                        Event.ProfileLoaded, Event.ActivityStart, Event.ClashStop, Event.ClashStart ->
+                            design.setProviders(if (clashRunning) withClash { queryProviders().sorted() } else emptyList())
                         else -> Unit
                     }
                 }
                 design.requests.onReceive {
                     when (it) {
+                        ProvidersDesign.Request.Scripts -> editGlobalScripts()
                         is ProvidersDesign.Request.Update -> {
                             launch {
                                 try {
@@ -45,7 +38,7 @@ class ProvidersActivity : BaseActivity<ProvidersDesign>() {
                                         updateProvider(it.provider.type, it.provider.name)
                                     }
 
-                                    design.notifyChanged(it.index)
+                                    it.complete(true)
                                 } catch (e: Exception) {
                                     design.showExceptionToast(
                                         getString(
@@ -55,7 +48,7 @@ class ProvidersActivity : BaseActivity<ProvidersDesign>() {
                                         )
                                     )
 
-                                    design.notifyUpdated(it.index)
+                                    it.complete(false)
                                 }
                             }
                         }

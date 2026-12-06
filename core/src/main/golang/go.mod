@@ -1,8 +1,11 @@
 module cfa
 
-go 1.20
+go 1.21.0
 
 require (
+	github.com/dop251/goja v0.0.0-20250630131328-58d95d85e994
+	github.com/goccy/go-yaml v1.18.0
+	github.com/go-sourcemap/sourcemap v2.1.3+incompatible // indirect
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/metacubex/mihomo v1.7.0
 	golang.org/x/sync v0.11.0

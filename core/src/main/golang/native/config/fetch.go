@@ -151,6 +151,7 @@ func reportSubscriptionInfo(header fetchHeader, reportStatus func(string)) {
 func FetchAndValid(
 	path string,
 	url string,
+	profileName, script string,
 	force bool,
 	reportStatus func(string),
 ) error {
@@ -181,7 +182,7 @@ func FetchAndValid(
 
 	defer runtime.GC()
 
-	rawCfg, err := UnmarshalAndPatch(path)
+	rawCfg, err := UnmarshalAndPatch(path, profileName, script)
 	if err != nil {
 		return err
 	}

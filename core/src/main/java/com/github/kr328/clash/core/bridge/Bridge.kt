@@ -32,10 +32,13 @@ object Bridge {
         completable: FetchCallback,
         path: String,
         url: String,
+        profileName: String,
+        script: String,
         force: Boolean
     )
 
-    external fun nativeLoad(completable: CompletableDeferred<Unit>, path: String)
+    external fun nativeLoad(completable: CompletableDeferred<Unit>, path: String, profileName: String, script: String)
+    external fun nativeValidateScript(script: String, path: String?, profileName: String?): String?
     external fun nativeQueryProviders(): String
     external fun nativeUpdateProvider(
         completable: CompletableDeferred<Unit>,

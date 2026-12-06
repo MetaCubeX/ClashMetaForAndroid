@@ -1,6 +1,7 @@
 package com.github.kr328.clash.service.clash.module
 
 import android.app.Service
+import com.github.kr328.clash.service.store.GlobalScript
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
@@ -57,7 +58,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 Clash.setAgeSecretKey(active.ageSecretKey?.takeIf { it.isNotBlank() })
 
-                Clash.load(service.importedDir.resolve(active.uuid.toString())).await()
+                Clash.load(service.importedDir.resolve(active.uuid.toString()), active.name, GlobalScript.read(service).activeScript).await()
 
                 val remove = SelectionDao().querySelections(active.uuid)
                     .filterNot { Clash.patchSelector(it.proxy, it.selected) }

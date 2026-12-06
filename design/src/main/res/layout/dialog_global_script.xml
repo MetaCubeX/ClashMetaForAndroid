@@ -1,0 +1,32 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="20dp"
+    android:focusableInTouchMode="true">
+    <EditText android:id="@+id/script_name" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:singleLine="true" android:maxLength="100"
+        android:inputType="textCapSentences" android:hint="@string/script_name" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+        <EditText android:id="@+id/script_url" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:inputType="textUri" android:singleLine="true"
+            android:hint="@string/script_github_url" />
+        <Button android:id="@+id/script_fetch" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/script_fetch" />
+    </LinearLayout>
+    <ScrollView android:id="@+id/script_scroll" android:layout_width="match_parent"
+        android:layout_height="300dp" android:layout_weight="1" android:fillViewport="true"
+        android:layout_marginTop="8dp" android:layout_marginBottom="4dp"
+        android:addStatesFromChildren="true" android:background="@drawable/script_editor_frame"
+        android:padding="2dp"
+        android:fadeScrollbars="false" android:scrollbars="vertical"
+        android:scrollbarStyle="insideInset" android:scrollbarSize="6dp">
+        <EditText android:id="@+id/script_source" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="top|start" android:scrollbars="none"
+            android:fontFamily="monospace" android:textSize="14sp" android:padding="10dp"
+            android:background="@null" android:minLines="6"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:hint="@string/script_body_hint" />
+    </ScrollView>
+    <TextView android:id="@+id/script_status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:maxLines="3" android:ellipsize="end" android:accessibilityLiveRegion="polite" />
+</LinearLayout>
