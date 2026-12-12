@@ -125,6 +125,10 @@
     <string name="network">Network</string>
     <string name="interface_">Interface</string>
     <string name="override">Override</string>
+    <string name="global_rules">Global rules</string>
+    <string name="global_rules_hint">One rule per line</string>
+    <string name="global_rules_error">Check the rule type, commas and target.</string>
+    <string name="global_rules_description">In Rule mode, these rules run before each profile’s rules, from top to bottom. Use targets available in every profile. Example: DOMAIN-SUFFIX,example.com,DIRECT</string>
 
     <string name="auto_restart">Auto Restart</string>
     <string name="allow_clash_auto_restart">Allow clash auto restart</string>

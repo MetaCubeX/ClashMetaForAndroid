@@ -120,6 +120,10 @@
     <string name="accept_http_content">仅接受 http(s) 和 content 类型</string>
     <string name="at_least_15_minutes">至少 15 分钟</string>
     <string name="override">覆写</string>
+    <string name="global_rules">全局规则</string>
+    <string name="global_rules_hint">每行一条规则</string>
+    <string name="global_rules_error">请检查规则类型、逗号和目标策略。</string>
+    <string name="global_rules_description">规则模式下，所有配置都会先按从上到下的顺序匹配这些规则。请使用各配置中都存在的策略。示例：DOMAIN-SUFFIX,example.com,DIRECT</string>
     <string name="general">常规</string>
     <string name="dns">DNS</string>
     <string name="http_port">HTTP 端口</string>

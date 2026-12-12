@@ -79,6 +79,9 @@ data class ConfigurationOverride(
 
     @SerialName("geox-url")
     val geoxurl: GeoXUrl = GeoXUrl(),
+
+    @SerialName("global-rules")
+    var globalRules: List<String>? = null,
 ) : Parcelable {
     @Serializable
     data class Dns(

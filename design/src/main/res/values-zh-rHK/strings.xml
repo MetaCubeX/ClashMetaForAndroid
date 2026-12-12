@@ -115,6 +115,10 @@
     <string name="accept_http_content">僅接受 http(s) 和 content 類型</string>
     <string name="at_least_15_minutes">至少 15 分鐘</string>
     <string name="override">覆寫</string>
+    <string name="global_rules">全域規則</string>
+    <string name="global_rules_hint">每行一條規則</string>
+    <string name="global_rules_error">請檢查規則類型、逗號和目標策略。</string>
+    <string name="global_rules_description">規則模式下，所有設定都會先由上至下比對這些規則。請使用各設定中都存在的策略。範例：DOMAIN-SUFFIX,example.com,DIRECT</string>
     <string name="general">常規</string>
     <string name="dns">DNS</string>
     <string name="http_port">HTTP 端口</string>

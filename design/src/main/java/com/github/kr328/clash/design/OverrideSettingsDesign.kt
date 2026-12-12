@@ -8,14 +8,30 @@ import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.databinding.DesignSettingsOverideBinding
 import com.github.kr328.clash.design.databinding.DialogPreferenceListBinding
 import com.github.kr328.clash.design.dialog.FullScreenDialog
+import com.github.kr328.clash.design.dialog.requestModelTextInput
 import com.github.kr328.clash.design.model.AppInfo
 import com.github.kr328.clash.design.preference.*
 import com.github.kr328.clash.design.util.*
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+
+private fun globalRuleLines(text: String) = text.lineSequence()
+    .map { it.trim().removePrefix("- ").trimStart() }
+    .filter { it.isNotEmpty() && !it.startsWith('#') }
+
+private fun hasRuleFields(rule: String): Boolean {
+    val fields = rule.split(',', limit = 3)
+    if (fields.size < 2 || fields.any { it.isBlank() }) return false
+    return if (fields.first().trim().equals("MATCH", ignoreCase = true)) {
+        fields.size == 2
+    } else {
+        fields.size == 3 && fields.last().substringBefore(',').isNotBlank()
+    }
+}
 
 class OverrideSettingsDesign(
     context: Context,
@@ -71,6 +87,33 @@ class OverrideSettingsDesign(
 
         val screen = preferenceScreen(context) {
             category(R.string.general)
+
+            clickable(R.string.global_rules) {
+                fun updateSummary() {
+                    val count = configuration.globalRules.orEmpty().size
+                    summary = if (count == 0) context.getText(R.string.dont_modify)
+                    else context.getString(R.string.format_elements, count)
+                }
+
+                updateSummary()
+                clicked {
+                    launch(Dispatchers.Main) {
+                        val input = context.requestModelTextInput(
+                            initial = configuration.globalRules?.joinToString("\n"),
+                            title = title,
+                            reset = context.getText(R.string.reset),
+                            hint = context.getText(R.string.global_rules_hint),
+                            error = context.getText(R.string.global_rules_error),
+                            validator = { text -> globalRuleLines(text).all(::hasRuleFields) },
+                            selectAll = false,
+                        )
+                        configuration.globalRules = globalRuleLines(input.orEmpty())
+                            .toList().ifEmpty { null }
+                        updateSummary()
+                    }
+                }
+            }
+            tips(R.string.global_rules_description)
 
             editableText(
                 value = configuration::httpPort,

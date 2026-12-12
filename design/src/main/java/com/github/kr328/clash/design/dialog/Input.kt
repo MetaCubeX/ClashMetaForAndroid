@@ -27,6 +27,7 @@ suspend fun Context.requestModelTextInput(
     hint: CharSequence? = null,
     error: CharSequence? = null,
     validator: Validator = ValidatorAcceptAll,
+    selectAll: Boolean = true,
 ): String? {
     return suspendCancellableCoroutine {
         val binding = DialogTextFieldBinding
@@ -85,7 +86,8 @@ suspend fun Context.requestModelTextInput(
 
                 setText(initial)
 
-                setSelection(0, initial?.length ?: 0)
+                val end = initial?.length ?: 0
+                setSelection(if (selectAll) 0 else end, end)
 
                 requestTextInput()
             }
