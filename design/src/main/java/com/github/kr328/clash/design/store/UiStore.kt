@@ -4,17 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import com.github.kr328.clash.common.store.Store
-import com.github.kr328.clash.common.store.asStoreProvider
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.design.model.AppInfoSort
 import com.github.kr328.clash.design.model.DarkMode
 
 class UiStore(context: Context) {
-    private val store = Store(
-        context
-            .getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
-            .asStoreProvider()
-    )
+    private val store = Store(context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE))
 
     var enableVpn: Boolean by store.boolean(
         key = "enable_vpn",

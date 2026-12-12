@@ -6,8 +6,6 @@ import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.sendOverrideChanged
 import com.github.kr328.clash.util.withClash
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 class LandingProxySettingsActivity : BaseActivity<LandingProxySettingsDesign>() {
@@ -30,28 +28,19 @@ class LandingProxySettingsActivity : BaseActivity<LandingProxySettingsDesign>() 
             }
         }
 
-        while (isActive) {
-            select<Unit> {
-                events.onReceive {
-                    if (it == Event.ActivityStart) {
-                        design.reload()
-                    }
+        handleRequests(design, onEvent = { if (it == Event.ActivityStart) design.reload() }) {
+            when (it) {
+                LandingProxySettingsDesign.Request.PickFrontGroup -> {
+                    design.requestFrontGroup(queryGroupNames())
                 }
-                design.requests.onReceive {
-                    when (it) {
-                        LandingProxySettingsDesign.Request.PickFrontGroup -> {
-                            design.requestFrontGroup(queryGroupNames())
-                        }
-                        LandingProxySettingsDesign.Request.Add -> {
-                            startActivity(LandingProxyEditActivity::class.intent)
-                        }
-                        is LandingProxySettingsDesign.Request.Edit -> {
-                            startActivity(
-                                LandingProxyEditActivity::class.intent
-                                    .putExtra(LandingProxyEditActivity.EXTRA_ID, it.id)
-                            )
-                        }
-                    }
+                LandingProxySettingsDesign.Request.Add -> {
+                    startActivity(LandingProxyEditActivity::class.intent)
+                }
+                is LandingProxySettingsDesign.Request.Edit -> {
+                    startActivity(
+                        LandingProxyEditActivity::class.intent
+                            .putExtra(LandingProxyEditActivity.EXTRA_ID, it.id)
+                    )
                 }
             }
         }

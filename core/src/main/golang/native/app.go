@@ -31,29 +31,17 @@ func openRemoteContent(url string) (int, error) {
 
 //export notifyDnsChanged
 func notifyDnsChanged(dnsList C.c_string) {
-	d := C.GoString(dnsList)
-
-	app.NotifyDnsChanged(d)
+	app.NotifyDnsChanged(C.GoString(dnsList))
 }
 
 //export notifyInstalledAppsChanged
 func notifyInstalledAppsChanged(uids C.c_string) {
-	u := C.GoString(uids)
-
-	app.NotifyInstallAppsChanged(u)
+	app.NotifyInstallAppsChanged(C.GoString(uids))
 }
 
 //export notifyTimeZoneChanged
 func notifyTimeZoneChanged(name C.c_string, offset C.int) {
 	app.NotifyTimeZoneChanged(C.GoString(name), int(offset))
-}
-
-
-//export queryConfiguration
-func queryConfiguration() *C.char {
-	response := &struct{}{}
-
-	return marshalJson(&response)
 }
 
 func init() {

@@ -1,9 +1,7 @@
-@file:Suppress("UNUSED_VARIABLE")
-
 import com.android.build.gradle.AppExtension
 import com.android.build.gradle.BaseExtension
 import java.net.URL
-import java.util.*
+import java.util.Properties
 
 buildscript {
     repositories {
@@ -20,6 +18,13 @@ buildscript {
     }
 }
 
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+val removeSuffix = localProperties.getProperty("remove.suffix").toBoolean()
+val abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+
 subprojects {
     repositories {
         mavenCentral()
@@ -31,29 +36,17 @@ subprojects {
 
     apply(plugin = if (isApp) "com.android.application" else "com.android.library")
 
-    fun queryConfigProperty(key: String): Any? {
-        val localProperties = Properties()
-        val localPropertiesFile = rootProject.file("local.properties")
-        if (localPropertiesFile.exists()) {
-            localProperties.load(localPropertiesFile.inputStream())
-        } else {
-            return null
-        }
-        return localProperties.getProperty(key)
-    }
-
     extensions.configure<BaseExtension> {
-        buildFeatures.buildConfig = true
+        dataBinding {
+            isEnabled = isApp || project.name == "design"
+        }
         defaultConfig {
             if (isApp) {
-                val customApplicationId = queryConfigProperty("custom.application.id") as? String?
-                applicationId = customApplicationId.takeIf { it?.isNotBlank() == true } ?: "com.github.metacubex.clash"
+                applicationId = localProperties.getProperty("custom.application.id")
+                    ?.takeIf { it.isNotBlank() } ?: "com.github.metacubex.clash"
             }
 
-            project.name.let { name ->
-                namespace = if (name == "app") "com.github.kr328.clash"
-                else "com.github.kr328.clash.$name"
-            }
+            namespace = if (isApp) "com.github.kr328.clash" else "com.github.kr328.clash.${project.name}"
 
             minSdk = 21
             targetSdk = 35
@@ -65,18 +58,16 @@ subprojects {
             resValue("integer", "release_code", "$versionCode")
 
             ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+                abiFilters += abis
             }
 
             externalNativeBuild {
                 cmake {
-                    abiFilters("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+                    abiFilters(*abis.toTypedArray())
                 }
             }
 
-            if (!isApp) {
-                consumerProguardFiles("consumer-rules.pro")
-            } else {
+            if (isApp) {
                 setProperty("archivesBaseName", "cmfa-$versionName")
             }
         }
@@ -96,50 +87,19 @@ subprojects {
         productFlavors {
             flavorDimensions("feature")
 
-            val removeSuffix = (queryConfigProperty("remove.suffix") as? String)?.toBoolean() == true
+            for (flavor in listOf("alpha", "meta")) {
+                create(flavor) {
+                    isDefault = flavor == "alpha"
+                    dimension = "feature"
+                    if (!removeSuffix) {
+                        versionNameSuffix = if (isDefault) ".Alpha" else ".Meta"
+                        if (isApp) applicationIdSuffix = ".$flavor"
+                    }
 
-            create("alpha") {
-                isDefault = true
-                dimension = flavorDimensionList[0]
-                if (!removeSuffix) {
-                    versionNameSuffix = ".Alpha"
+                    resValue("string", "launch_name", "@string/launch_name_$flavor")
+                    resValue("string", "application_name", "@string/application_name_$flavor")
                 }
-
-
-                buildConfigField("boolean", "PREMIUM", "Boolean.parseBoolean(\"false\")")
-
-                resValue("string", "launch_name", "@string/launch_name_alpha")
-                resValue("string", "application_name", "@string/application_name_alpha")
-
-                if (isApp && !removeSuffix) {
-                    applicationIdSuffix = ".alpha"
-                }
-            }
-
-            create("meta") {
-
-                dimension = flavorDimensionList[0]
-                if (!removeSuffix) {
-                    versionNameSuffix = ".Meta"
-                }
-
-                buildConfigField("boolean", "PREMIUM", "Boolean.parseBoolean(\"false\")")
-
-                resValue("string", "launch_name", "@string/launch_name_meta")
-                resValue("string", "application_name", "@string/application_name_meta")
-
-                if (isApp && !removeSuffix) {
-                    applicationIdSuffix = ".meta"
-                }
-            }
-        }
-
-        sourceSets {
-            getByName("meta") {
-                java.srcDirs("src/foss/java")
-            }
-            getByName("alpha") {
-                java.srcDirs("src/foss/java")
+                sourceSets.getByName(flavor).java.srcDir("src/foss/java")
             }
         }
 
@@ -164,19 +124,12 @@ subprojects {
                 isMinifyEnabled = isApp
                 isShrinkResources = isApp
                 signingConfig = signingConfigs.findByName("release") ?: signingConfigs["debug"]
-                proguardFiles(
-                    getDefaultProguardFile("proguard-android-optimize.txt"),
-                    "proguard-rules.pro"
-                )
+                if (isApp) {
+                    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+                }
             }
             named("debug") {
                 versionNameSuffix = ".debug"
-            }
-        }
-
-        buildFeatures.apply {
-            dataBinding {
-                isEnabled = name != "hideapi"
             }
         }
 
@@ -188,7 +141,7 @@ subprojects {
                     isEnable = true
                     isUniversalApk = true
                     reset()
-                    include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+                    include(*abis.toTypedArray())
                 }
             }
         }

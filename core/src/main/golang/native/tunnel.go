@@ -8,22 +8,21 @@ import (
 
 	"cfa/native/app"
 	"cfa/native/tunnel"
+
+	coreTunnel "github.com/metacubex/mihomo/tunnel"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 //export queryTunnelState
 func queryTunnelState() *C.char {
-	mode := tunnel.QueryMode()
-
-	response := &struct {
+	return marshalJson(struct {
 		Mode string `json:"mode"`
-	}{mode}
-
-	return marshalJson(response)
+	}{coreTunnel.Mode().String()})
 }
 
 //export queryNow
 func queryNow(upload, download *C.uint64_t) {
-	up, down := tunnel.Now()
+	up, down := statistic.DefaultManager.Now()
 
 	*upload = C.uint64_t(up)
 	*download = C.uint64_t(down)
@@ -31,7 +30,7 @@ func queryNow(upload, download *C.uint64_t) {
 
 //export queryTotal
 func queryTotal(upload, download *C.uint64_t) {
-	up, down := tunnel.Total()
+	up, down := statistic.DefaultManager.Total()
 
 	*upload = C.uint64_t(up)
 	*download = C.uint64_t(down)
@@ -44,19 +43,7 @@ func queryGroupNames(excludeNotSelectable C.int) *C.char {
 
 //export queryGroup
 func queryGroup(name C.c_string, sortMode C.c_string) *C.char {
-	n := C.GoString(name)
-	s := C.GoString(sortMode)
-
-	mode := tunnel.Default
-
-	switch s {
-	case "Title":
-		mode = tunnel.Title
-	case "Delay":
-		mode = tunnel.Delay
-	}
-
-	response := tunnel.QueryProxyGroup(n, mode, app.SubtitlePattern())
+	response := tunnel.QueryProxyGroup(C.GoString(name), C.GoString(sortMode), app.SubtitlePattern())
 
 	if response == nil {
 		return nil
@@ -74,17 +61,9 @@ func healthCheck(completable unsafe.Pointer, name C.c_string) {
 	}(C.GoString(name))
 }
 
-//export healthCheckAll
-func healthCheckAll() {
-	tunnel.HealthCheckAll()
-}
-
 //export patchSelector
 func patchSelector(selector, name C.c_string) C.int {
-	s := C.GoString(selector)
-	n := C.GoString(name)
-
-	if tunnel.PatchSelector(s, n) {
+	if tunnel.PatchSelector(C.GoString(selector), C.GoString(name)) {
 		return 1
 	}
 
@@ -99,13 +78,8 @@ func queryProviders() *C.char {
 //export updateProvider
 func updateProvider(completable unsafe.Pointer, pType C.c_string, name C.c_string) {
 	go func(pType, name string) {
-		C.complete(completable, marshalString(tunnel.UpdateProvider(pType, name)))
+		C.complete(completable, marshalError(tunnel.UpdateProvider(pType, name)))
 
 		C.release_object(completable)
 	}(C.GoString(pType), C.GoString(name))
-}
-
-//export suspend
-func suspend(suspended C.int) {
-	tunnel.Suspend(suspended != 0)
 }

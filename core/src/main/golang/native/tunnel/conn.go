@@ -1,9 +1,6 @@
 package tunnel
 
-import (
-	C "github.com/metacubex/mihomo/constant"
-	"github.com/metacubex/mihomo/tunnel/statistic"
-)
+import "github.com/metacubex/mihomo/tunnel/statistic"
 
 func CloseAllConnections() {
 	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
@@ -12,23 +9,14 @@ func CloseAllConnections() {
 	})
 }
 
-func closeMatch(filter func(conn C.Connection) bool) {
-	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
-		if filter(c) {
-			_ = c.Close()
-		}
-		return true
-	})
-}
-
 func closeConnByGroup(name string) {
-	closeMatch(func(conn C.Connection) bool {
+	statistic.DefaultManager.Range(func(conn statistic.Tracker) bool {
 		for _, c := range conn.Chains() {
 			if c == name {
-				return true
+				_ = conn.Close()
+				break
 			}
 		}
-
-		return false
+		return true
 	})
 }

@@ -1,98 +1,57 @@
 package com.github.kr328.clash.common.store
 
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-class Store(val provider: StoreProvider) {
-    interface Delegate<T> {
-        operator fun getValue(thisRef: Any?, property: KProperty<*>): T
-        operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T)
-    }
+class Store(private val preferences: SharedPreferences) {
+    private fun <T> delegate(
+        read: SharedPreferences.() -> T,
+        write: SharedPreferences.Editor.(T) -> Unit
+    ): ReadWriteProperty<Any?, T> = object : ReadWriteProperty<Any?, T> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = preferences.read()
 
-    fun int(key: String, defaultValue: Int): Delegate<Int> {
-        return object : Delegate<Int> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): Int {
-                return provider.getInt(key, defaultValue)
-            }
-
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) {
-                provider.setInt(key, value)
-            }
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+            preferences.edit { write(value) }
         }
     }
 
-    fun long(key: String, defaultValue: Long): Delegate<Long> {
-        return object : Delegate<Long> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): Long {
-                return provider.getLong(key, defaultValue)
-            }
+    fun int(key: String, defaultValue: Int) = delegate(
+        { getInt(key, defaultValue) },
+        { putInt(key, it) }
+    )
 
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: Long) {
-                provider.setLong(key, value)
-            }
-        }
-    }
+    fun long(key: String, defaultValue: Long) = delegate(
+        { getLong(key, defaultValue) },
+        { putLong(key, it) }
+    )
 
-    fun string(key: String, defaultValue: String): Delegate<String> {
-        return object : Delegate<String> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): String {
-                return provider.getString(key, defaultValue)
-            }
+    fun string(key: String, defaultValue: String) = delegate(
+        { getString(key, defaultValue)!! },
+        { putString(key, it) }
+    )
 
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) {
-                provider.setString(key, value)
-            }
-        }
-    }
+    fun stringSet(key: String, defaultValue: Set<String>) = delegate<Set<String>>(
+        { getStringSet(key, defaultValue)!! },
+        { putStringSet(key, it) }
+    )
 
-    fun stringSet(key: String, defaultValue: Set<String>): Delegate<Set<String>> {
-        return object : Delegate<Set<String>> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): Set<String> {
-                return provider.getStringSet(key, defaultValue)
-            }
+    fun boolean(key: String, defaultValue: Boolean) = delegate(
+        { getBoolean(key, defaultValue) },
+        { putBoolean(key, it) }
+    )
 
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: Set<String>) {
-                provider.setStringSet(key, value)
-            }
-        }
-    }
+    fun <T : Enum<T>> enum(key: String, defaultValue: T, values: Array<T>) = delegate(
+        {
+            val name = getString(key, defaultValue.name)!!
+            values.find { it.name == name } ?: defaultValue
+        },
+        { putString(key, it.name) }
+    )
 
-    fun boolean(key: String, defaultValue: Boolean): Delegate<Boolean> {
-        return object : Delegate<Boolean> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): Boolean {
-                return provider.getBoolean(key, defaultValue)
-            }
-
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) {
-                provider.setBoolean(key, value)
-            }
-        }
-    }
-
-    fun <T : Enum<T>> enum(key: String, defaultValue: T, values: Array<T>): Delegate<T> {
-        return object : Delegate<T> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): T {
-                val name = provider.getString(key, defaultValue.name)
-
-                return values.find { name == it.name } ?: defaultValue
-            }
-
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
-                provider.setString(key, value.name)
-            }
-        }
-    }
-
-    fun <T> typedString(key: String, from: (String) -> T?, to: (T?) -> String): Delegate<T?> {
-        return object : Delegate<T?> {
-            override fun getValue(thisRef: Any?, property: KProperty<*>): T? {
-                val value = provider.getString(key, to(null))
-
-                return from(value)
-            }
-
-            override fun setValue(thisRef: Any?, property: KProperty<*>, value: T?) {
-                provider.setString(key, to(value))
-            }
-        }
-    }
+    fun <T> typedString(key: String, from: (String) -> T?, to: (T?) -> String) = delegate(
+        { from(getString(key, to(null))!!) },
+        { putString(key, to(it)) }
+    )
 }

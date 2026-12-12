@@ -15,8 +15,6 @@ import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.stopClashService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 class AccessControlActivity : BaseActivity<AccessControlDesign>() {
@@ -47,71 +45,64 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
 
         design.requests.send(AccessControlDesign.Request.ReloadApps)
 
-        while (isActive) {
-            select<Unit> {
-                events.onReceive {
-
+        handleRequests(design) {
+            when (it) {
+                AccessControlDesign.Request.ReloadApps -> {
+                    design.patchApps(loadApps(selected))
                 }
-                design.requests.onReceive {
-                    when (it) {
-                        AccessControlDesign.Request.ReloadApps -> {
-                            design.patchApps(loadApps(selected))
-                        }
 
-                        AccessControlDesign.Request.SelectAll -> {
-                            val all = withContext(Dispatchers.Default) {
-                                design.apps.map(AppInfo::packageName)
-                            }
-
-                            selected.clear()
-                            selected.addAll(all)
-
-                            design.rebindAll()
-                        }
-
-                        AccessControlDesign.Request.SelectNone -> {
-                            selected.clear()
-
-                            design.rebindAll()
-                        }
-
-                        AccessControlDesign.Request.SelectInvert -> {
-                            val all = withContext(Dispatchers.Default) {
-                                design.apps.map(AppInfo::packageName).toSet() - selected
-                            }
-
-                            selected.clear()
-                            selected.addAll(all)
-
-                            design.rebindAll()
-                        }
-
-                        AccessControlDesign.Request.Import -> {
-                            val clipboard = getSystemService<ClipboardManager>()
-                            val data = clipboard?.primaryClip
-
-                            if (data != null && data.itemCount > 0) {
-                                val packages = data.getItemAt(0).text.split("\n").toSet()
-                                val all = design.apps.map(AppInfo::packageName).intersect(packages)
-
-                                selected.clear()
-                                selected.addAll(all)
-                            }
-
-                            design.rebindAll()
-                        }
-
-                        AccessControlDesign.Request.Export -> {
-                            val clipboard = getSystemService<ClipboardManager>()
-
-                            val data = ClipData.newPlainText(
-                                "packages",
-                                selected.joinToString("\n")
-                            )
-
-                            clipboard?.setPrimaryClip(data)
-                        }
+                AccessControlDesign.Request.SelectAll -> {
+                    val all = withContext(Dispatchers.Default) {
+                        design.apps.map(AppInfo::packageName)
                     }
+
+                    selected.clear()
+                    selected.addAll(all)
+
+                    design.rebindAll()
+                }
+
+                AccessControlDesign.Request.SelectNone -> {
+                    selected.clear()
+
+                    design.rebindAll()
+                }
+
+                AccessControlDesign.Request.SelectInvert -> {
+                    val all = withContext(Dispatchers.Default) {
+                        design.apps.map(AppInfo::packageName).toSet() - selected
+                    }
+
+                    selected.clear()
+                    selected.addAll(all)
+
+                    design.rebindAll()
+                }
+
+                AccessControlDesign.Request.Import -> {
+                    val clipboard = getSystemService<ClipboardManager>()
+                    val data = clipboard?.primaryClip
+
+                    if (data != null && data.itemCount > 0) {
+                        val packages = data.getItemAt(0).text.split("\n").toSet()
+                        val all = design.apps.map(AppInfo::packageName).intersect(packages)
+
+                        selected.clear()
+                        selected.addAll(all)
+                    }
+
+                    design.rebindAll()
+                }
+
+                AccessControlDesign.Request.Export -> {
+                    val clipboard = getSystemService<ClipboardManager>()
+
+                    val data = ClipData.newPlainText(
+                        "packages",
+                        selected.joinToString("\n")
+                    )
+
+                    clipboard?.setPrimaryClip(data)
                 }
             }
         }

@@ -26,7 +26,7 @@ func QuerySocketUid(source, target net.Addr) int {
 		return -1
 	}
 
-	if PlatformVersion() < 29 {
+	if platformVersion < 29 {
 		return platform.QuerySocketUidFromProcFs(source, target)
 	}
 

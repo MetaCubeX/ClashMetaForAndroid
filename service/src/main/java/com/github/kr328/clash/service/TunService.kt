@@ -11,7 +11,6 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
-import com.github.kr328.clash.common.compat.getColorCompat
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.compat.registerReceiverCompat
 import com.github.kr328.clash.common.compat.startForegroundCompat
@@ -19,7 +18,8 @@ import com.github.kr328.clash.common.constants.Components
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.constants.Permissions
 import com.github.kr328.clash.common.log.Log
-import com.github.kr328.clash.service.clash.clashRuntime
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.service.clash.launchClashRuntime
 import com.github.kr328.clash.service.clash.module.*
 import com.github.kr328.clash.service.model.AccessControlMode
 import com.github.kr328.clash.service.store.ServiceStore
@@ -45,22 +45,12 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     private var killSwitchJob: Job? = null
     private var killSwitchReceiver: BroadcastReceiver? = null
 
-    private val runtime = clashRuntime {
-        val store = ServiceStore(self)
-
+    private fun launchRuntime() = launchClashRuntime {
         val close = install(CloseModule(self))
         val tun = install(TunModule(self))
         val config = install(ConfigurationModule(self))
         val network = install(NetworkObserveModule(self))
-
-        if (store.dynamicNotification)
-            install(DynamicNotificationModule(self))
-        else
-            install(StaticNotificationModule(self))
-
-        install(AppListCacheModule(self))
-        install(TimeZoneModule(self))
-        install(SuspendModule(self))
+        installBackgroundModules(self)
 
         try {
             tun.open()
@@ -78,13 +68,13 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
                         true
                     }
                     config.onEvent {
-                        reason = it.message
+                        reason = it
 
                         true
                     }
                     network.onEvent { n ->
                         if (Build.VERSION.SDK_INT in 22..28) @TargetApi(22) {
-                            setUnderlyingNetworks(n?.let { arrayOf(it) })
+                            setUnderlyingNetworks(arrayOf(n))
                         }
 
                         false
@@ -228,12 +218,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
             pendingIntentFlags(PendingIntent.FLAG_UPDATE_CURRENT)
         )
 
-        val notification = NotificationCompat.Builder(self, StaticNotificationModule.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_logo_service)
-            .setOngoing(true)
-            .setColor(getColorCompat(R.color.color_clash))
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
+        val notification = statusNotification()
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(getText(R.string.kill_switch_active))
             .setContentText(content)
@@ -280,7 +265,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         StaticNotificationModule.createNotificationChannel(this)
         StaticNotificationModule.notifyLoadingNotification(this)
 
-        runtime.launch()
+        launchRuntime()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -296,7 +281,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
             StaticNotificationModule.notifyLoadingNotification(this)
 
-            runtime.launch()
+            launchRuntime()
         }
 
         sendClashStarted()
@@ -328,7 +313,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
 
-        runtime.requestGc()
+        Clash.forceGc()
     }
 
     private fun TunModule.open() {

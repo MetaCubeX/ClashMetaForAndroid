@@ -16,6 +16,7 @@ import (
 	"cfa/native/tunnel"
 
 	"github.com/metacubex/mihomo/log"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 func main() {
@@ -24,20 +25,14 @@ func main() {
 
 //export coreInit
 func coreInit(home, versionName, gitVersion C.c_string, sdkVersion C.int) {
-	h := C.GoString(home)
-	v := C.GoString(versionName)
-	g := C.GoString(gitVersion)
-	s := int(sdkVersion)
-
-	delegate.Init(h, v, g, s)
-
+	delegate.Init(C.GoString(home), C.GoString(versionName), C.GoString(gitVersion), int(sdkVersion))
 	reset()
 }
 
 //export reset
 func reset() {
 	config.LoadDefault()
-	tunnel.ResetStatistic()
+	statistic.DefaultManager.ResetStatistic()
 	tunnel.CloseAllConnections()
 
 	runtime.GC()

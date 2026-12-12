@@ -3,6 +3,7 @@ package com.github.kr328.clash.design
 import android.content.Context
 import android.view.View
 import com.github.kr328.clash.design.databinding.DesignLandingProxyEditBinding
+import com.github.kr328.clash.design.dialog.confirm
 import com.github.kr328.clash.design.preference.*
 import com.github.kr328.clash.design.util.applyFrom
 import com.github.kr328.clash.design.util.bindAppBarElevation
@@ -10,12 +11,9 @@ import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.root
 import com.github.kr328.clash.service.model.LandingProxyEntry
 import com.github.kr328.clash.service.model.LandingProxyType
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 
 class LandingProxyEditDesign(
     context: Context,
@@ -65,33 +63,12 @@ class LandingProxyEditDesign(
     val entry: LandingProxyEntry
         get() = draft.toEntry()
 
-    suspend fun requestDelete(): Boolean = confirm(
-        title = context.getString(R.string.landing_proxy_delete_confirm),
-        message = null,
-        positive = R.string.delete,
-    )
+    suspend fun requestDelete(): Boolean = withContext(Dispatchers.Main) {
+        context.confirm(R.string.landing_proxy_delete_confirm, positive = R.string.delete)
+    }
 
-    suspend fun requestExitWithoutSaving(): Boolean = confirm(
-        title = context.getString(R.string.exit_without_save),
-        message = context.getString(R.string.exit_without_save_warning),
-        positive = R.string.ok,
-    )
-
-    private suspend fun confirm(title: String, message: String?, positive: Int): Boolean {
-        return withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine { ctx ->
-                val dialog = MaterialAlertDialogBuilder(context)
-                    .setTitle(title)
-                    .apply { if (message != null) setMessage(message) }
-                    .setCancelable(true)
-                    .setPositiveButton(positive) { _, _ -> ctx.resume(true) }
-                    .setNegativeButton(R.string.cancel) { _, _ -> }
-                    .setOnDismissListener { if (!ctx.isCompleted) ctx.resume(false) }
-                    .show()
-
-                ctx.invokeOnCancellation { dialog.dismiss() }
-            }
-        }
+    suspend fun requestExitWithoutSaving(): Boolean = withContext(Dispatchers.Main) {
+        context.confirm(R.string.exit_without_save, R.string.exit_without_save_warning)
     }
 
     init {

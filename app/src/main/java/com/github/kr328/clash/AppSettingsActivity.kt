@@ -1,6 +1,5 @@
 package com.github.kr328.clash
 
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import com.github.kr328.clash.common.util.componentName
 import com.github.kr328.clash.design.AppSettingsDesign
@@ -8,8 +7,6 @@ import com.github.kr328.clash.design.model.Behavior
 import com.github.kr328.clash.design.store.UiStore.Companion.mainActivityAlias
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.ApplicationObserver
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
 
 class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
     override suspend fun main() {
@@ -24,20 +21,9 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
 
         setContentDesign(design)
 
-        while (isActive) {
-            select<Unit> {
-                events.onReceive {
-                    when (it) {
-                        Event.ClashStart, Event.ClashStop, Event.ServiceRecreated ->
-                            recreate()
-                        else -> Unit
-                    }
-                }
-                design.requests.onReceive {
-                    ApplicationObserver.createdActivities.forEach {
-                        it.recreate()
-                    }
-                }
+        handleRequests(design, ::recreateOnServiceChange) {
+            ApplicationObserver.createdActivities.forEach {
+                it.recreate()
             }
         }
     }

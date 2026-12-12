@@ -3,10 +3,9 @@ package com.github.kr328.clash.service.clash.module
 import android.app.Service
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
-import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.StatusProvider
+import com.github.kr328.clash.service.clash.loadIntoClash
 import com.github.kr328.clash.service.data.ImportedDao
-import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendProfileLoaded
@@ -14,9 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.selects.select
 import java.util.*
 
-class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadException>(service) {
-    data class LoadException(val message: String)
-
+class ConfigurationModule(service: Service) : Module<String>(service) {
     private val store = ServiceStore(service)
     private val reload = Channel<Unit>(Channel.CONFLATED)
 
@@ -55,19 +52,10 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                 val active = ImportedDao().queryByUUID(current)
                     ?: throw NullPointerException("No profile selected")
 
-                Clash.setAgeSecretKey(active.ageSecretKey?.takeIf { it.isNotBlank() })
-
-                Clash.setLandingProxy(store.landingProxyJson())
-
-                Clash.setBypassChina(store.bypassChinaNetwork)
-
-                Clash.load(service.importedDir.resolve(active.uuid.toString())).await()
-
-                val remove = SelectionDao().querySelections(active.uuid)
-                    .filterNot { Clash.patchSelector(it.proxy, it.selected) }
-                    .map { it.proxy }
-
-                SelectionDao().removeSelections(active.uuid, remove)
+                active.loadIntoClash(
+                    service.importedDir.resolve(active.uuid.toString()),
+                    store.landingProxyJson(), store.bypassChinaNetwork, preview = false
+                )
 
                 StatusProvider.currentProfile = active.name
 
@@ -75,7 +63,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 Log.d("Profile ${active.name} loaded")
             } catch (e: Exception) {
-                return enqueueEvent(LoadException(e.message ?: "Unknown"))
+                return enqueueEvent(e.message ?: "Unknown")
             }
         }
     }

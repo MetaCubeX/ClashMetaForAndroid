@@ -12,37 +12,15 @@ data class ProxyGroup(
     val proxies: List<Proxy>,
     val now: String,
 ) : Parcelable {
-    class SliceProxyList(data: List<Proxy>) : List<Proxy> by data, Parcelable {
-        constructor(parcel: Parcel) : this(Proxy.createListFromParcelSlice(parcel, 0, 50))
-
-        override fun describeContents(): Int {
-            return 0
-        }
-
-        override fun writeToParcel(dest: Parcel, flags: Int) {
-            writeToParcelSlice(dest, flags)
-        }
-
-        companion object CREATOR : Parcelable.Creator<SliceProxyList> {
-            override fun createFromParcel(parcel: Parcel): SliceProxyList {
-                return SliceProxyList(parcel)
-            }
-
-            override fun newArray(size: Int): Array<SliceProxyList?> {
-                return arrayOfNulls(size)
-            }
-        }
-    }
-
     constructor(parcel: Parcel) : this(
         parcel.readString()!!,
-        SliceProxyList(parcel),
+        Proxy.createListFromParcelSlice(parcel, 0, 50),
         parcel.readString()!!,
     )
 
     override fun writeToParcel(parcel: Parcel, flags: Int) {
         parcel.writeString(type)
-        SliceProxyList(proxies).writeToParcel(parcel, 0)
+        proxies.writeToParcelSlice(parcel, 0)
         parcel.writeString(now)
     }
 

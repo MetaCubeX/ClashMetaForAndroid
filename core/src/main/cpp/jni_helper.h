@@ -1,10 +1,7 @@
 #pragma once
 
 #include <jni.h>
-#include <stdint.h>
 #include <stdlib.h>
-#include <malloc.h>
-#include <android/log.h>
 
 struct _scoped_jni {
     JNIEnv *env;

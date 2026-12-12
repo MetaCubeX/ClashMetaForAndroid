@@ -4,8 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.github.kr328.clash.common.Global
-import com.github.kr328.clash.service.data.migrations.LEGACY_MIGRATION
-import com.github.kr328.clash.service.data.migrations.MIGRATIONS
+import com.github.kr328.clash.service.data.migrations.MIGRATION_1_2
+import com.github.kr328.clash.service.data.migrations.migrationFromLegacy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.lang.ref.SoftReference
@@ -36,12 +36,12 @@ abstract class Database : RoomDatabase() {
                 context.applicationContext,
                 Database::class.java,
                 "profiles"
-            ).addMigrations(*MIGRATIONS).build()
+            ).addMigrations(MIGRATION_1_2).build()
         }
 
         init {
             Global.launch(Dispatchers.IO) {
-                LEGACY_MIGRATION(Global.application)
+                migrationFromLegacy(Global.application)
             }
         }
     }

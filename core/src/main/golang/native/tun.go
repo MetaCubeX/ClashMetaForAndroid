@@ -9,6 +9,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/metacubex/mihomo/log"
 	"golang.org/x/sync/semaphore"
 
 	"cfa/native/app"
@@ -68,23 +69,14 @@ func startTun(fd C.int, stack, gateway, portal, dns C.c_string, callback unsafe.
 	rTunLock.Lock()
 	defer rTunLock.Unlock()
 
-	if rTun != nil {
-		rTun.close()
-		rTun = nil
-	}
+	stopTunLocked()
 
-	f := int(fd)
-	s := C.GoString(stack)
-	g := C.GoString(gateway)
-	p := C.GoString(portal)
-	d := C.GoString(dns)
-
-	remote := &remoteTun{callback: callback, closed: false, limit: semaphore.NewWeighted(4)}
-
+	remote := &remoteTun{callback: callback, limit: semaphore.NewWeighted(4)}
 	app.ApplyTunContext(remote.markSocket, remote.querySocketUid)
 
-	closer, err := tun.Start(f, s, g, p, d)
+	closer, err := tun.Start(int(fd), C.GoString(stack), C.GoString(gateway), C.GoString(portal), C.GoString(dns))
 	if err != nil {
+		log.Errorln("TUN: %v", err)
 		remote.close()
 
 		return 1
@@ -101,7 +93,10 @@ func startTun(fd C.int, stack, gateway, portal, dns C.c_string, callback unsafe.
 func stopTun() {
 	rTunLock.Lock()
 	defer rTunLock.Unlock()
+	stopTunLocked()
+}
 
+func stopTunLocked() {
 	if rTun != nil {
 		rTun.close()
 		rTun = nil

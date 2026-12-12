@@ -5,42 +5,30 @@ import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.service.remote.IClashManager
 import com.github.kr328.clash.service.remote.IProfileManager
+import com.github.kr328.clash.service.remote.IRemoteService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.CoroutineContext
 
-suspend fun <T> withClash(
-    context: CoroutineContext = Dispatchers.IO,
-    block: suspend IClashManager.() -> T
+suspend fun <T> withClash(block: suspend IClashManager.() -> T): T =
+    withManager(IRemoteService::clash, block)
+
+suspend fun <T> withProfile(block: suspend IProfileManager.() -> T): T =
+    withManager(IRemoteService::profile, block)
+
+private suspend fun <M, T> withManager(
+    manager: (IRemoteService) -> M,
+    block: suspend M.() -> T
 ): T {
     while (true) {
-        val remote = Remote.service.remote.get()
-        val client = remote.clash()
+        val remote = Remote.service.awaitRemote()
+        val client = manager(remote)
 
         try {
-            return withContext(context) { client.block() }
+            return withContext(Dispatchers.IO) { client.block() }
         } catch (e: DeadObjectException) {
             Log.w("Remote services panic")
 
-            Remote.service.remote.reset(remote)
-        }
-    }
-}
-
-suspend fun <T> withProfile(
-    context: CoroutineContext = Dispatchers.IO,
-    block: suspend IProfileManager.() -> T
-): T {
-    while (true) {
-        val remote = Remote.service.remote.get()
-        val client = remote.profile()
-
-        try {
-            return withContext(context) { client.block() }
-        } catch (e: DeadObjectException) {
-            Log.w("Remote services panic")
-
-            Remote.service.remote.reset(remote)
+            Remote.service.resetIfCurrent(remote)
         }
     }
 }

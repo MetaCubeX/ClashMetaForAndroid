@@ -6,18 +6,12 @@ import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.LogMessage
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.databinding.DesignSettingsOverideBinding
-import com.github.kr328.clash.design.databinding.DialogPreferenceListBinding
-import com.github.kr328.clash.design.dialog.FullScreenDialog
+import com.github.kr328.clash.design.dialog.confirm
 import com.github.kr328.clash.design.dialog.requestModelTextInput
-import com.github.kr328.clash.design.model.AppInfo
 import com.github.kr328.clash.design.preference.*
 import com.github.kr328.clash.design.util.*
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 
 private fun globalRuleLines(text: String) = text.lineSequence()
     .map { it.trim().removePrefix("- ").trimStart() }
@@ -47,25 +41,10 @@ class OverrideSettingsDesign(
     override val root: View
         get() = binding.root
 
-    suspend fun requestResetConfirm(): Boolean {
-        return suspendCancellableCoroutine { ctx ->
-            val dialog = MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.reset_override_settings)
-                .setMessage(R.string.reset_override_settings_message)
-                .setPositiveButton(R.string.ok) { _, _ -> ctx.resume(true) }
-                .setNegativeButton(R.string.cancel) { _, _ -> }
-                .show()
-
-            dialog.setOnDismissListener {
-                if (!ctx.isCompleted)
-                    ctx.resume(false)
-            }
-
-            ctx.invokeOnCancellation {
-                dialog.dismiss()
-            }
-        }
-    }
+    suspend fun requestResetConfirm(): Boolean = context.confirm(
+        R.string.reset_override_settings,
+        R.string.reset_override_settings_message,
+    )
 
     init {
         binding.self = this
@@ -73,17 +52,6 @@ class OverrideSettingsDesign(
         binding.activityBarLayout.applyFrom(context)
 
         binding.scrollRoot.bindAppBarElevation(binding.activityBarLayout)
-
-        val booleanValues: Array<Boolean?> = arrayOf(
-            null,
-            true,
-            false
-        )
-        val booleanValuesText: Array<Int> = arrayOf(
-            R.string.dont_modify,
-            R.string.enabled,
-            R.string.disabled
-        )
 
         val screen = preferenceScreen(context) {
             category(R.string.general)
@@ -157,24 +125,12 @@ class OverrideSettingsDesign(
 
             editableTextList(
                 value = configuration::authentication,
-                adapter = TextAdapter.String,
                 title = R.string.authentication,
-                placeholder = R.string.dont_modify,
             )
 
-            selectableList(
-                value = configuration::allowLan,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.allow_lan,
-            )
+            booleanOverride(configuration::allowLan, R.string.allow_lan)
 
-            selectableList(
-                value = configuration::ipv6,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.ipv6,
-            )
+            booleanOverride(configuration::ipv6, R.string.ipv6)
 
             editableText(
                 value = configuration::bindAddress,
@@ -202,16 +158,12 @@ class OverrideSettingsDesign(
 
             editableTextList(
                 value = configuration.externalControllerCors::allowOrigins,
-                adapter = TextAdapter.String,
                 title = R.string.allow_origins,
-                placeholder = R.string.dont_modify,
             )
 
-            selectableList(
-                value = configuration.externalControllerCors::allowPrivateNetwork,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.allow_private_network,
+            booleanOverride(
+                configuration.externalControllerCors::allowPrivateNetwork,
+                R.string.allow_private_network,
             )
 
             editableText(
@@ -262,10 +214,7 @@ class OverrideSettingsDesign(
 
             editableTextMap(
                 value = configuration::hosts,
-                keyAdapter = TextAdapter.String,
-                valueAdapter = TextAdapter.String,
                 title = R.string.hosts,
-                placeholder = R.string.dont_modify,
             )
 
             category(R.string.dns)
@@ -287,25 +236,12 @@ class OverrideSettingsDesign(
                 title = R.string.strategy
             ) {
                 listener = OnChangedListener {
-                    if (configuration.dns.enable == false) {
-                        dnsDependencies.forEach {
-                            it.enabled = false
-                        }
-                    } else {
-                        dnsDependencies.forEach {
-                            it.enabled = true
-                        }
-                    }
+                    val enabled = configuration.dns.enable != false
+                    dnsDependencies.forEach { it.enabled = enabled }
                 }
             }
 
-            selectableList(
-                value = configuration.dns::preferH3,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.prefer_h3,
-                configure = dnsDependencies::add,
-            )
+            booleanOverride(configuration.dns::preferH3, R.string.prefer_h3, dnsDependencies::add)
 
             editableText(
                 value = configuration.dns::listen,
@@ -316,29 +252,15 @@ class OverrideSettingsDesign(
                 configure = dnsDependencies::add,
             )
 
-            selectableList(
-                value = configuration.app::appendSystemDns,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.append_system_dns,
-                configure = dnsDependencies::add,
+            booleanOverride(
+                configuration.app::appendSystemDns,
+                R.string.append_system_dns,
+                dnsDependencies::add,
             )
 
-            selectableList(
-                value = configuration.dns::ipv6,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.ipv6,
-                configure = dnsDependencies::add,
-            )
+            booleanOverride(configuration.dns::ipv6, R.string.ipv6, dnsDependencies::add)
 
-            selectableList(
-                value = configuration.dns::useHosts,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.use_hosts,
-                configure = dnsDependencies::add,
-            )
+            booleanOverride(configuration.dns::useHosts, R.string.use_hosts, dnsDependencies::add)
 
             selectableList(
                 value = configuration.dns::enhancedMode,
@@ -360,33 +282,25 @@ class OverrideSettingsDesign(
 
             editableTextList(
                 value = configuration.dns::nameServer,
-                adapter = TextAdapter.String,
                 title = R.string.name_server,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 
             editableTextList(
                 value = configuration.dns::fallback,
-                adapter = TextAdapter.String,
                 title = R.string.fallback,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 
             editableTextList(
                 value = configuration.dns::defaultServer,
-                adapter = TextAdapter.String,
                 title = R.string.default_name_server,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 
             editableTextList(
                 value = configuration.dns::fakeIpFilter,
-                adapter = TextAdapter.String,
                 title = R.string.fakeip_filter,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 
@@ -408,12 +322,10 @@ class OverrideSettingsDesign(
                 configure = dnsDependencies::add,
             )
 
-            selectableList(
-                value = configuration.dns.fallbackFilter::geoIp,
-                values = booleanValues,
-                valuesText = booleanValuesText,
-                title = R.string.geoip_fallback,
-                configure = dnsDependencies::add,
+            booleanOverride(
+                configuration.dns.fallbackFilter::geoIp,
+                R.string.geoip_fallback,
+                dnsDependencies::add,
             )
 
             editableText(
@@ -427,26 +339,19 @@ class OverrideSettingsDesign(
 
             editableTextList(
                 value = configuration.dns.fallbackFilter::domain,
-                adapter = TextAdapter.String,
                 title = R.string.domain_fallback,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 
             editableTextList(
                 value = configuration.dns.fallbackFilter::ipcidr,
-                adapter = TextAdapter.String,
                 title = R.string.ipcidr_fallback,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 
             editableTextMap(
                 value = configuration.dns::nameserverPolicy,
-                keyAdapter = TextAdapter.String,
-                valueAdapter = TextAdapter.String,
                 title = R.string.name_server_policy,
-                placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )
 

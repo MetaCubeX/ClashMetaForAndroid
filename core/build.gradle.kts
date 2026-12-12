@@ -13,13 +13,11 @@ val golangSource = file("src/main/golang/native")
 
 golang {
     sourceSets {
-        create("alpha") {
-            tags.set(listOf("foss","with_gvisor","cmfa"))
-            srcDir.set(file("src/foss/golang"))
-        }
-        create("meta") {
-            tags.set(listOf("foss","with_gvisor","cmfa"))
-            srcDir.set(file("src/foss/golang"))
+        for (flavor in listOf("alpha", "meta")) {
+            create(flavor) {
+                tags.set(listOf("foss", "with_gvisor", "cmfa"))
+                srcDir.set(file("src/main/golang"))
+            }
         }
         all {
             fileName.set("libclash.so")
@@ -29,6 +27,8 @@ golang {
 }
 
 android {
+    defaultConfig.consumerProguardFiles("consumer-rules.pro")
+
     productFlavors {
         all {
             externalNativeBuild {
@@ -56,10 +56,8 @@ dependencies {
     implementation(libs.kotlin.serialization.json)
 }
 
-afterEvaluate {
-    tasks.withType(GolangBuildTask::class.java).forEach {
-        it.inputs.dir(golangSource)
-    }
+tasks.withType(GolangBuildTask::class.java).configureEach {
+    inputs.dir("src/foss/golang/clash")
 }
 
 val abis = listOf("arm64-v8a" to "Arm64V8a", "armeabi-v7a" to "ArmeabiV7a", "x86" to "X86", "x86_64" to "X8664")

@@ -11,8 +11,6 @@ import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.withProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.*
 
@@ -47,30 +45,23 @@ class RulesActivity : BaseActivity<RulesDesign>() {
 
         design.load(uuid, scope, name, effective)
 
-        while (isActive) {
-            select<Unit> {
-                events.onReceive {
-                    // nothing to refresh
-                }
-                design.requests.onReceive {
-                    when (it) {
-                        is RulesDesign.Request.Open -> startActivity(
-                            RulesActivity::class.intent
-                                .setUUID(uuid)
-                                .putExtra(KEY_SCOPE, it.scope.name)
-                                .putExtra(KEY_NAME, it.name)
-                                .putExtra(KEY_EFFECTIVE, effective)
-                        )
-                        is RulesDesign.Request.Effective -> {
-                            effective = it.enabled
+        handleRequests(design) {
+            when (it) {
+                is RulesDesign.Request.Open -> startActivity(
+                    RulesActivity::class.intent
+                        .setUUID(uuid)
+                        .putExtra(KEY_SCOPE, it.scope.name)
+                        .putExtra(KEY_NAME, it.name)
+                        .putExtra(KEY_EFFECTIVE, effective)
+                )
+                is RulesDesign.Request.Effective -> {
+                    effective = it.enabled
 
-                            design.showLoading()
-                            design.load(uuid, scope, name, effective)
-                        }
-                        is RulesDesign.Request.Match -> {
-                            design.match(uuid, scope, name, effective, it.target)
-                        }
-                    }
+                    design.showLoading()
+                    design.load(uuid, scope, name, effective)
+                }
+                is RulesDesign.Request.Match -> {
+                    design.match(uuid, scope, name, effective, it.target)
                 }
             }
         }

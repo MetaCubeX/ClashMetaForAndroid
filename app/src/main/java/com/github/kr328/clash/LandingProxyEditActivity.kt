@@ -6,9 +6,7 @@ import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.service.model.LandingProxyEntry
 import com.github.kr328.clash.service.store.ServiceStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.*
 
@@ -34,44 +32,37 @@ class LandingProxyEditActivity : BaseActivity<LandingProxyEditDesign>() {
 
         setContentDesign(design)
 
-        while (isActive) {
-            select<Unit> {
-                events.onReceive {
+        handleRequests(design) {
+            when (it) {
+                LandingProxyEditDesign.Request.Save -> {
+                    val entry = design.entry
 
+                    if (!entry.isComplete) {
+                        design.showToast(R.string.landing_proxy_incomplete, ToastDuration.Long)
+                    } else {
+                        withContext(Dispatchers.IO) {
+                            val entries = store.landingProxies
+
+                            store.landingProxies =
+                                if (entries.any { e -> e.id == entry.id })
+                                    entries.map { e -> if (e.id == entry.id) entry else e }
+                                else
+                                    entries + entry
+                        }
+
+                        finish()
+                    }
                 }
-                design.requests.onReceive {
-                    when (it) {
-                        LandingProxyEditDesign.Request.Save -> {
-                            val entry = design.entry
+                LandingProxyEditDesign.Request.Delete -> {
+                    if (design.requestDelete()) {
+                        withContext(Dispatchers.IO) {
+                            store.landingProxies = store.landingProxies.filter { e -> e.id != initial.id }
 
-                            if (!entry.isComplete) {
-                                design.showToast(R.string.landing_proxy_incomplete, ToastDuration.Long)
-                            } else {
-                                withContext(Dispatchers.IO) {
-                                    val entries = store.landingProxies
-
-                                    store.landingProxies =
-                                        if (entries.any { e -> e.id == entry.id })
-                                            entries.map { e -> if (e.id == entry.id) entry else e }
-                                        else
-                                            entries + entry
-                                }
-
-                                finish()
-                            }
+                            if (store.landingActive == initial.id)
+                                store.landingActive = null
                         }
-                        LandingProxyEditDesign.Request.Delete -> {
-                            if (design.requestDelete()) {
-                                withContext(Dispatchers.IO) {
-                                    store.landingProxies = store.landingProxies.filter { e -> e.id != initial.id }
 
-                                    if (store.landingActive == initial.id)
-                                        store.landingActive = null
-                                }
-
-                                finish()
-                            }
-                        }
+                        finish()
                     }
                 }
             }

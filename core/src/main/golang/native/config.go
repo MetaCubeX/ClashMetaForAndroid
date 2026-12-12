@@ -8,15 +8,9 @@ import (
 	"unsafe"
 
 	"cfa/native/config"
+
+	"github.com/metacubex/mihomo/component/age"
 )
-
-type remoteValidCallback struct {
-	callback unsafe.Pointer
-}
-
-func (r *remoteValidCallback) reportStatus(json string) {
-	C.fetch_report(r.callback, marshalString(json))
-}
 
 type ageKeyPair struct {
 	SecretKey string `json:"secretKey"`
@@ -25,23 +19,22 @@ type ageKeyPair struct {
 
 //export fetchAndValid
 func fetchAndValid(callback unsafe.Pointer, path, url, secretKey C.c_string, force C.int) {
-	go func(path, url, secretKey string, callback unsafe.Pointer) {
-		cb := &remoteValidCallback{callback: callback}
-
-		err := config.FetchAndValid(path, url, secretKey, force != 0, cb.reportStatus)
-
-		C.fetch_complete(callback, marshalString(err))
+	go func(path, url, secretKey string) {
+		err := config.FetchAndValid(path, url, secretKey, force != 0, func(status string) {
+			C.fetch_report(callback, C.CString(status))
+		})
+		C.fetch_complete(callback, marshalError(err))
 
 		C.release_object(callback)
 
 		runtime.GC()
-	}(C.GoString(path), C.GoString(url), C.GoString(secretKey), callback)
+	}(C.GoString(path), C.GoString(url), C.GoString(secretKey))
 }
 
 //export load
 func load(completable unsafe.Pointer, path C.c_string, preview C.int) {
 	go func(path string, preview bool) {
-		C.complete(completable, marshalString(config.Load(path, preview)))
+		C.complete(completable, marshalError(config.Load(path, preview)))
 
 		C.release_object(completable)
 
@@ -52,10 +45,10 @@ func load(completable unsafe.Pointer, path C.c_string, preview C.int) {
 //export setLandingProxy
 func setLandingProxy(content C.c_string) *C.char {
 	if content == nil {
-		return marshalString(config.SetLandingProxy(""))
+		return marshalError(config.SetLandingProxy(""))
 	}
 
-	return marshalString(config.SetLandingProxy(C.GoString(content)))
+	return marshalError(config.SetLandingProxy(C.GoString(content)))
 }
 
 //export setBypassChina
@@ -70,9 +63,7 @@ func readOverride(slot C.int) *C.char {
 
 //export writeOverride
 func writeOverride(slot C.int, content C.c_string) {
-	c := C.GoString(content)
-
-	config.WriteOverride(config.OverrideSlot(slot), c)
+	config.WriteOverride(config.OverrideSlot(slot), C.GoString(content))
 }
 
 //export clearOverride
@@ -83,37 +74,34 @@ func clearOverride(slot C.int) {
 //export setAgeSecretKey
 func setAgeSecretKey(key C.c_string) {
 	if key == nil {
-		config.SetGlobalSecretKeys()
+		age.SetGlobalSecretKeys()
 		return
 	}
 
-	k := C.GoString(key)
-	config.SetGlobalSecretKeys(k)
+	age.SetGlobalSecretKeys(C.GoString(key))
+}
+
+func marshalKeyPair(secretKey, publicKey string, err error) *C.char {
+	if err != nil {
+		return nil
+	}
+
+	return marshalJson(ageKeyPair{SecretKey: secretKey, PublicKey: publicKey})
 }
 
 //export genX25519KeyPair
 func genX25519KeyPair() *C.char {
-	secretKey, publicKey, err := config.GenX25519KeyPair()
-	if err != nil {
-		return nil
-	}
-
-	return marshalJson(ageKeyPair{SecretKey: secretKey, PublicKey: publicKey})
+	return marshalKeyPair(age.GenX25519KeyPair())
 }
 
 //export genHybridKeyPair
 func genHybridKeyPair() *C.char {
-	secretKey, publicKey, err := config.GenHybridKeyPair()
-	if err != nil {
-		return nil
-	}
-
-	return marshalJson(ageKeyPair{SecretKey: secretKey, PublicKey: publicKey})
+	return marshalKeyPair(age.GenHybridKeyPair())
 }
 
 //export veritySecretKeys
 func veritySecretKeys(secretKeys C.c_string) C.int {
-	if config.VeritySecretKeys(C.GoString(secretKeys)) != nil {
+	if age.VeritySecretKeys(C.GoString(secretKeys)) != nil {
 		return 0
 	}
 
@@ -122,7 +110,7 @@ func veritySecretKeys(secretKeys C.c_string) C.int {
 
 //export toPublicKeys
 func toPublicKeys(secretKeys C.c_string) *C.char {
-	publicKeys, err := config.ToPublicKeys(C.GoString(secretKeys))
+	publicKeys, err := age.ToPublicKeys(C.GoString(secretKeys))
 	if err != nil {
 		return nil
 	}
@@ -132,7 +120,7 @@ func toPublicKeys(secretKeys C.c_string) *C.char {
 
 //export verityPublicKeys
 func verityPublicKeys(publicKeys C.c_string) C.int {
-	if config.VerityPublicKeys(C.GoString(publicKeys)) != nil {
+	if age.VerityPublicKeys(C.GoString(publicKeys)) != nil {
 		return 0
 	}
 

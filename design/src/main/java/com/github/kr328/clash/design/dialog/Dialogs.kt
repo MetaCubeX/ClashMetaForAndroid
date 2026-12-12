@@ -3,13 +3,13 @@ package com.github.kr328.clash.design.dialog
 import android.app.Dialog
 import android.content.Context
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.annotation.StringRes
 import androidx.coordinatorlayout.widget.CoordinatorLayout
-import androidx.core.view.ViewCompat
-import com.github.kr328.clash.common.compat.isAllowForceDarkCompat
-import com.github.kr328.clash.common.compat.isSystemBarsTranslucentCompat
+import com.github.kr328.clash.common.compat.configureSystemBars
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.ui.Insets
 import com.github.kr328.clash.design.ui.Surface
@@ -18,6 +18,25 @@ import com.github.kr328.clash.design.util.resolveThemedResourceId
 import com.github.kr328.clash.design.util.setOnInsertsChangedListener
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+internal suspend fun Context.confirm(
+    @StringRes title: Int,
+    @StringRes message: Int? = null,
+    @StringRes positive: Int = R.string.ok,
+): Boolean = suspendCancellableCoroutine { ctx ->
+    val dialog = MaterialAlertDialogBuilder(this)
+        .setTitle(title)
+        .apply { if (message != null) setMessage(message) }
+        .setPositiveButton(positive) { _, _ -> ctx.resume(true) }
+        .setNegativeButton(R.string.cancel) { _, _ -> }
+        .setOnDismissListener { if (!ctx.isCompleted) ctx.resume(false) }
+        .show()
+
+    ctx.invokeOnCancellation { dialog.dismiss() }
+}
 
 class AppBottomSheetDialog(context: Context) : BottomSheetDialog(context) {
     private var insets: Insets = Insets.EMPTY
@@ -27,10 +46,7 @@ class AppBottomSheetDialog(context: Context) : BottomSheetDialog(context) {
 
         setCancelable(true)
 
-        window!!.apply {
-            isSystemBarsTranslucentCompat = true
-            isAllowForceDarkCompat = false
-        }
+        window!!.configureSystemBars()
 
         findViewById<ViewGroup>(com.google.android.material.R.id.container)?.apply {
             fitsSystemWindows = false
@@ -42,7 +58,7 @@ class AppBottomSheetDialog(context: Context) : BottomSheetDialog(context) {
                     insets = it
 
                     (layoutParams as CoordinatorLayout.LayoutParams).also { params ->
-                        if (ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_LTR) {
+                        if (layoutDirection == View.LAYOUT_DIRECTION_LTR) {
                             params.setMargins(it.start, 0, it.end, 0)
                         } else {
                             params.setMargins(it.end, 0, it.start, 0)
@@ -78,7 +94,7 @@ class FullScreenDialog(
         super.onCreate(savedInstanceState)
 
         window!!.apply {
-            isSystemBarsTranslucentCompat = true
+            configureSystemBars(disableForceDark = false)
 
             setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,

@@ -23,8 +23,6 @@
     <string name="format_minutes_ago">%d分前</string>
     <string name="format_hours_ago">%d時間前</string>
     <string name="format_days_ago">%d日前</string>
-    <string name="format_months_ago">%dカ月前</string>
-    <string name="format_years_ago">%d年前</string>
     <string name="create_profile">プロファイルの作成</string>
     <string name="file">ファイル</string>
     <string name="import_from_file">ファイルからインポート</string>
@@ -50,7 +48,6 @@
     <string name="age_secret_key">Age 秘密鍵</string>
     <string name="age_secret_key_hint">AGE-SECRET-KEY-… (任意)</string>
     <string name="age_secret_key_error">形式が無効です。キーは AGE-SECRET-KEY- で始まる必要があります</string>
-    <string name="age_key_helper">Age 鍵</string>
     <string name="age_key_category">Age 鍵</string>
     <string name="age_key_generate_summary">タップして生成</string>
     <string name="age_public_key">Age 公開鍵</string>
@@ -106,8 +103,6 @@
     <string name="bypass_private_network_summary">プライベートネットワークアドレスをバイパスする</string>
     <string name="dns_hijacking">DNSハイジャック</string>
     <string name="dns_hijacking_summary">すべてのDNSパケットの処理</string>
-    <string name="block_loopback">ループバックをブロックする</string>
-    <string name="block_loopback_summary">ループバックをブロック</string>
     <string name="allow_bypass">アプリのバイパスを許可</string>
     <string name="allow_bypass_summary">アプリにVPNのバイパスを許可</string>
     <string name="system_proxy">システムプロキシ</string>
@@ -175,12 +170,8 @@
     <string name="export_to_clipboard">クリップボードにエクスポート</string>
     <string name="clash_meta_for_android">Clash Meta for Android</string>
     <string name="document">ドキュメント</string>
-    <string name="feedback">フィードバック</string>
     <string name="sources">ソース</string>
-    <string name="donate">寄付</string>
     <string name="clash_wiki">Clash Wiki</string>
-    <string name="github_issues">Github Issues</string>
-    <string name="google_play">Google Play</string>
     <string name="clash_meta_core">Clash Meta Core</string>
     <string name="tips_properties"><![CDATA[<strong>Clashプロファイル</strong>のみご利用可能です(<strong>プロキシルール</strong>を含む)]]></string>
     <string name="tips_help"><![CDATA[Clash Meta for Androidは<strong>無料アプリ</strong>です。当開発者は<strong>一切のプロキシサービスを提供していません。</strong> <strong>サービスに関する問い合わせはご遠慮ください。</strong>]]></string>
@@ -225,8 +216,6 @@
     <string name="keyword">キーワード</string>
     <string name="invalid_log_file">無効なログファイル</string>
     <string name="unable_to_start_vpn">VPNコンポーネントを起動できませんでした</string>
-    <string name="version_updated">アプリを更新しました</string>
-    <string name="version_updated_tips">未設定のプロファイルは、再度保存する必要があります。</string>
     <string name="mode_switch_tips">このセッションでのみ有効です</string>
     <string name="clash_meta_wiki">Clash Meta Wiki</string>
     <string name="meta_features">Meta Features</string>
@@ -235,18 +224,8 @@
     <string name="tcp_concurrent">TCP Concurrent</string>
     <string name="find_process_mode">Find Process Mode</string>
     <string name="sniffer_setting">Sniffer Setting</string>
-    <string name="sniffer">Sniffer</string>
-    <string name="sniffing">Sniffer Mode</string>
     <string name="force_domain">Force Domain</string>
     <string name="skip_domain">Skip Domain</string>
-    <string name="port_whitelist">Port Whitelist</string>
-    <string name="disable_sniffer">Disable Sniffer</string>
-    <string name="sniffer_config">Load Sniffer From Config</string>
-    <string name="sniffer_override">Override Sniffer Config</string>
-    <string name="geox_url_setting">GeoX URL Setting</string>
-    <string name="geox_geoip">GeoIP URL</string>
-    <string name="geox_mmdb">MMDB URL</string>
-    <string name="geox_geosite">Geosite URL</string>
     <string name="geox_files" >Geo Files</string>
     <string name="import_geoip_file">Import GeoIP Database</string>
     <string name="press_to_import">Press to import...</string>

@@ -1,6 +1,5 @@
 #include "jni_helper.h"
 
-#include <malloc.h>
 #include <string.h>
 
 static JavaVM *global_vm;
@@ -17,11 +16,10 @@ void initialize_jni(JavaVM *vm, JNIEnv *env) {
     m_get_bytes = find_method(c_string, "getBytes", "()[B");
 }
 
-JavaVM *global_java_vm() {
-    return global_vm;
-}
-
 char *jni_get_string(JNIEnv *env, jstring str) {
+    if (str == NULL)
+        return NULL;
+
     jbyteArray array = (*env)->CallObjectMethod(env, str, m_get_bytes);
     int length = (*env)->GetArrayLength(env, array);
 
@@ -35,6 +33,9 @@ char *jni_get_string(JNIEnv *env, jstring str) {
 }
 
 jstring jni_new_string(JNIEnv *env, const char *str) {
+    if (str == NULL)
+        return NULL;
+
     int length = strlen(str);
     jbyteArray array = (*env)->NewByteArray(env, length);
 
@@ -55,7 +56,7 @@ int jni_catch_exception(JNIEnv *env) {
 }
 
 void jni_attach_thread(struct _scoped_jni *jni) {
-    JavaVM *vm = global_java_vm();
+    JavaVM *vm = global_vm;
 
     if ((*vm)->GetEnv(vm, (void **) &jni->env, JNI_VERSION_1_6) == JNI_OK) {
         jni->require_release = 0;
@@ -70,7 +71,7 @@ void jni_attach_thread(struct _scoped_jni *jni) {
 }
 
 void jni_detach_thread(struct _scoped_jni *jni) {
-    JavaVM *vm = global_java_vm();
+    JavaVM *vm = global_vm;
 
     if (jni->require_release) {
         (*vm)->DetachCurrentThread(vm);

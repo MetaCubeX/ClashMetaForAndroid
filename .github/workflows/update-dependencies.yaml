@@ -45,13 +45,7 @@ jobs:
         run: |
           go install github.com/metacubex/update-go-mod-replace@latest
 
-      - name: Update Foss Gomod
-        run: |
-          cd ${{ github.workspace }}/core/src/foss/golang/
-          update-go-mod-replace ${{ github.workspace }}/core/src/foss/golang/clash/go.mod $(pwd)/go.mod
-          go mod tidy
-
-      - name: Update Main Gomod
+      - name: Update Go module
         run: |
           cd ${{ github.workspace }}/core/src/main/golang/
           update-go-mod-replace ${{ github.workspace }}/core/src/foss/golang/clash/go.mod $(pwd)/go.mod

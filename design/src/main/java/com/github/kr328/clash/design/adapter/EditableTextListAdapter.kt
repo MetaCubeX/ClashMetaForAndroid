@@ -4,20 +4,16 @@ import android.content.Context
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.design.databinding.AdapterEditableTextListBinding
-import com.github.kr328.clash.design.preference.TextAdapter
 import com.github.kr328.clash.design.util.layoutInflater
 
-class EditableTextListAdapter<T>(
+class EditableTextListAdapter(
     private val context: Context,
-    val values: MutableList<T>,
-    private val adapter: TextAdapter<T>,
+    val values: MutableList<String>,
 ) : RecyclerView.Adapter<EditableTextListAdapter.Holder>() {
     class Holder(val binding: AdapterEditableTextListBinding) :
         RecyclerView.ViewHolder(binding.root)
 
-    fun addElement(text: String) {
-        val value = adapter.to(text)
-
+    fun addElement(value: String) {
         notifyItemInserted(values.size)
         values.add(value)
     }
@@ -32,7 +28,7 @@ class EditableTextListAdapter<T>(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val current = values[position]
 
-        holder.binding.textView.text = adapter.from(current)
+        holder.binding.textView.text = current
         holder.binding.deleteView.setOnClickListener {
             val index = values.indexOf(current)
 

@@ -31,7 +31,6 @@ func Start(fd int, stack, gateway, portal, dns string) (io.Closer, error) {
 		}
 		prefix, err := netip.ParsePrefix(gatewayStr)
 		if err != nil {
-			log.Errorln("TUN:", err)
 			return nil, err
 		}
 
@@ -67,11 +66,5 @@ func Start(fd int, stack, gateway, portal, dns string) (io.Closer, error) {
 	tunOptions, _ := json.Marshal(options)
 	log.Debugln(string(tunOptions))
 
-	listener, err := sing_tun.New(options, tunnel.Tunnel)
-	if err != nil {
-		log.Errorln("TUN:", err)
-		return nil, err
-	}
-
-	return listener, nil
+	return sing_tun.New(options, tunnel.Tunnel)
 }

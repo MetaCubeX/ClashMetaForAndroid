@@ -4,14 +4,12 @@ import android.app.ActivityManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.getSystemService
-import com.github.kr328.clash.common.compat.isAllowForceDarkCompat
-import com.github.kr328.clash.common.compat.isLightNavigationBarCompat
-import com.github.kr328.clash.common.compat.isLightStatusBarsCompat
-import com.github.kr328.clash.common.compat.isSystemBarsTranslucentCompat
+import com.github.kr328.clash.common.compat.configureSystemBars
+import com.github.kr328.clash.common.compat.setLightNavigationBarCompat
+import com.github.kr328.clash.common.compat.setLightStatusBarsCompat
 import com.github.kr328.clash.core.bridge.ClashException
 import com.github.kr328.clash.design.Design
 import com.github.kr328.clash.design.model.DarkMode
@@ -26,7 +24,7 @@ import com.github.kr328.clash.util.ActivityResultLifecycle
 import com.github.kr328.clash.util.ApplicationObserver
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import java.util.*
+import kotlinx.coroutines.selects.select
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -42,14 +40,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     protected val clashRunning: Boolean
         get() = Remote.broadcasts.clashRunning
     protected var design: D? = null
-        set(value) {
-            field = value
-            if (value != null) {
-                setContentView(value.root)
-            } else {
-                setContentView(View(this))
-            }
-        }
+        private set
 
     private var defer: suspend () -> Unit = {}
     private var deferRunning = false
@@ -57,6 +48,26 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     private var dayNight: DayNight = DayNight.Day
 
     protected abstract suspend fun main()
+
+    protected suspend fun <R> handleRequests(
+        design: Design<R>,
+        onEvent: suspend (Event) -> Unit = {},
+        onRequest: suspend (R) -> Unit,
+    ) {
+        while (isActive) {
+            select<Unit> {
+                events.onReceive(onEvent)
+                design.requests.onReceive(onRequest)
+            }
+        }
+    }
+
+    protected fun recreateOnServiceChange(event: Event) {
+        when (event) {
+            Event.ClashStart, Event.ClashStop, Event.ServiceRecreated -> recreate()
+            else -> Unit
+        }
+    }
 
     fun defer(operation: suspend () -> Unit) {
         this.defer = operation
@@ -81,6 +92,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         suspendCoroutine<Unit> {
             window.decorView.post {
                 this.design = design
+                setContentView(design.root)
                 it.resume(Unit)
             }
         }
@@ -145,10 +157,6 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         }
     }
 
-    open fun shouldDisplayHomeAsUpEnabled(): Boolean {
-        return true
-    }
-
     override fun onSupportNavigateUp(): Boolean {
         this.onBackPressed()
         return true
@@ -156,14 +164,6 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
 
     override fun onProfileChanged() {
         events.trySend(Event.ProfileChanged)
-    }
-
-    override fun onProfileUpdateCompleted(uuid: UUID?) {
-        events.trySend(Event.ProfileUpdateCompleted)
-    }
-
-    override fun onProfileUpdateFailed(uuid: UUID?, reason: String?) {
-        events.trySend(Event.ProfileUpdateFailed)
     }
 
     override fun onProfileLoaded() {
@@ -188,7 +188,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         }
     }
 
-    private fun queryDayNight(config: Configuration = resources.configuration): DayNight {
+    private fun queryDayNight(config: Configuration): DayNight {
         return when (uiStore.darkMode) {
             DarkMode.Auto -> if (config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) DayNight.Night else DayNight.Day
             DarkMode.ForceLight -> DayNight.Day
@@ -196,28 +196,25 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         }
     }
 
-    private fun applyDayNight(config: Configuration = resources.configuration) {
-        val dayNight = queryDayNight(config)
+    private fun applyDayNight() {
+        dayNight = queryDayNight(resources.configuration)
         when (dayNight) {
             DayNight.Night -> theme.applyStyle(R.style.AppThemeDark, true)
             DayNight.Day -> theme.applyStyle(R.style.AppThemeLight, true)
         }
 
-        window.isAllowForceDarkCompat = false
-        window.isSystemBarsTranslucentCompat = true
+        window.configureSystemBars()
         
         window.statusBarColor = resolveThemedColor(android.R.attr.statusBarColor)
         window.navigationBarColor = resolveThemedColor(android.R.attr.navigationBarColor)
 
         if (Build.VERSION.SDK_INT >= 23) {
-            window.isLightStatusBarsCompat = resolveThemedBoolean(android.R.attr.windowLightStatusBar)
+            window.setLightStatusBarsCompat(resolveThemedBoolean(android.R.attr.windowLightStatusBar))
         }
 
         if (Build.VERSION.SDK_INT >= 27) {
-            window.isLightNavigationBarCompat = resolveThemedBoolean(android.R.attr.windowLightNavigationBar)
+            window.setLightNavigationBarCompat(resolveThemedBoolean(android.R.attr.windowLightNavigationBar))
         }
-
-        this.dayNight = dayNight
     }
 
     enum class Event {
@@ -228,7 +225,5 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         ClashStart,
         ProfileLoaded,
         ProfileChanged,
-        ProfileUpdateCompleted,
-        ProfileUpdateFailed,
     }
 }

@@ -9,7 +9,6 @@ import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.util.asSocketAddressText
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -73,28 +72,22 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
         }
     }
 
-    private fun register(): Boolean {
+    private fun register() {
         Log.i("NetworkObserve start register")
-        return try {
+        try {
             connectivity.registerNetworkCallback(request, callback)
-
-            true
         } catch (e: Exception) {
             Log.w("NetworkObserve register failed", e)
-
-            false
         }
     }
 
-    private fun unregister(): Boolean {
+    private fun unregister() {
         Log.i("NetworkObserve start unregister")
         try {
             connectivity.unregisterNetworkCallback(callback)
         } catch (e: Exception) {
             Log.w("NetworkObserve unregister failed", e)
         }
-
-        return false
     }
 
     private fun networkToInt(entry: Map.Entry<Network, NetworkInfo>): Int {
@@ -132,16 +125,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
 
         try {
             while (true) {
-                val quit = select {
-                    networks.onReceive {
-                        enqueueEvent(it)
-
-                        false
-                    }
-                }
-                if (quit) {
-                    return
-                }
+                enqueueEvent(networks.receive())
             }
         } finally {
             withContext(NonCancellable) {

@@ -16,8 +16,8 @@ class Broadcasts(private val context: Application) {
         fun onStarted()
         fun onStopped(cause: String?)
         fun onProfileChanged()
-        fun onProfileUpdateCompleted(uuid: UUID?)
-        fun onProfileUpdateFailed(uuid: UUID?, reason: String?)
+        fun onProfileUpdateCompleted(uuid: UUID) {}
+        fun onProfileUpdateFailed(uuid: UUID, reason: String?) {}
         fun onProfileLoaded()
     }
 

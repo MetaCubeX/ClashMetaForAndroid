@@ -6,12 +6,11 @@ import com.github.kr328.clash.ApkBrokenActivity
 import com.github.kr328.clash.AppCrashedActivity
 import com.github.kr328.clash.common.Global
 import com.github.kr328.clash.common.log.Log
+import com.github.kr328.clash.common.store.Store
 import com.github.kr328.clash.common.util.intent
-import com.github.kr328.clash.store.AppStore
 import com.github.kr328.clash.util.ApplicationObserver
 import com.github.kr328.clash.util.verifyApk
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 object Remote {
@@ -24,8 +23,6 @@ object Remote {
 
         Global.application.startActivity(intent)
     }
-
-    private val visible = Channel<Boolean>(Channel.CONFLATED)
 
     fun launch() {
         ApplicationObserver.attach(Global.application)
@@ -50,24 +47,16 @@ object Remote {
 
     private suspend fun verifyApp() {
         val context = Global.application
-        val store = AppStore(context)
-        val updatedAt = getLastUpdated(context)
+        val store = Store(context.getSharedPreferences("app", Context.MODE_PRIVATE))
+        var verifiedAt by store.long("updated_at", -1)
+        val updatedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        if (verifiedAt == updatedAt) return
 
-        if (store.updatedAt != updatedAt) {
-            if (!context.verifyApk()) {
-                ApplicationObserver.createdActivities.forEach { it.finish() }
-
-                val intent = ApkBrokenActivity::class.intent
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-                return context.startActivity(intent)
-            } else {
-                store.updatedAt = updatedAt
-            }
+        if (context.verifyApk()) {
+            verifiedAt = updatedAt
+        } else {
+            ApplicationObserver.createdActivities.forEach { it.finish() }
+            context.startActivity(ApkBrokenActivity::class.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-    }
-
-    private fun getLastUpdated(context: Context): Long {
-        return context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
     }
 }

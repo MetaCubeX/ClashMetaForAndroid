@@ -4,23 +4,17 @@ import android.content.Context
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.design.databinding.AdapterEditableTextMapBinding
-import com.github.kr328.clash.design.preference.TextAdapter
 import com.github.kr328.clash.design.util.layoutInflater
 
-class EditableTextMapAdapter<K, V>(
+class EditableTextMapAdapter(
     private val context: Context,
-    val values: MutableList<Pair<K, V>>,
-    private val keyAdapter: TextAdapter<K>,
-    private val valueAdapter: TextAdapter<V>,
+    val values: MutableList<Pair<String, String>>,
 ) : RecyclerView.Adapter<EditableTextMapAdapter.Holder>() {
     class Holder(val binding: AdapterEditableTextMapBinding) : RecyclerView.ViewHolder(binding.root)
 
-    fun addElement(key: String, value: String) {
-        val keyValue = keyAdapter.to(key)
-        val valueValue = valueAdapter.to(value)
-
+    fun addElement(value: Pair<String, String>) {
         notifyItemInserted(values.size)
-        values.add(keyValue to valueValue)
+        values.add(value)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -33,8 +27,8 @@ class EditableTextMapAdapter<K, V>(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val current = values[position]
 
-        holder.binding.keyView.text = keyAdapter.from(current.first)
-        holder.binding.valueView.text = valueAdapter.from(current.second)
+        holder.binding.keyView.text = current.first
+        holder.binding.valueView.text = current.second
         holder.binding.deleteView.setOnClickListener {
             val index = values.indexOf(current)
 

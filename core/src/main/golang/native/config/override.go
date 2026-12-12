@@ -2,7 +2,6 @@ package config
 
 import (
 	"encoding/json"
-	"io"
 	"os"
 	"strings"
 
@@ -18,10 +17,9 @@ const (
 	OverrideSlotSession
 )
 
-const defaultPersistOverride = `{}`
-const defaultSessionOverride = `{}`
+const emptyOverride = `{}`
 
-var sessionOverride = defaultSessionOverride
+var sessionOverride = emptyOverride
 
 func overridePersistPath() string {
 	return constant.Path.Resolve("override.json")
@@ -30,16 +28,10 @@ func overridePersistPath() string {
 func ReadOverride(slot OverrideSlot) string {
 	switch slot {
 	case OverrideSlotPersist:
-		file, err := os.OpenFile(overridePersistPath(), os.O_RDONLY, 0600)
+		buf, err := os.ReadFile(overridePersistPath())
 		if err != nil {
-			return defaultPersistOverride
+			return emptyOverride
 		}
-
-		buf, err := io.ReadAll(file)
-		if err != nil {
-			return defaultPersistOverride
-		}
-
 		return string(buf)
 	case OverrideSlotSession:
 		return sessionOverride
@@ -51,12 +43,7 @@ func ReadOverride(slot OverrideSlot) string {
 func WriteOverride(slot OverrideSlot, content string) {
 	switch slot {
 	case OverrideSlotPersist:
-		file, err := os.OpenFile(overridePersistPath(), os.O_WRONLY|os.O_TRUNC|os.O_CREATE, 0600)
-		if err != nil {
-			return
-		}
-
-		_, err = file.Write([]byte(content))
+		_ = os.WriteFile(overridePersistPath(), []byte(content), 0600)
 	case OverrideSlotSession:
 		sessionOverride = content
 	}
@@ -67,7 +54,7 @@ func ClearOverride(slot OverrideSlot) {
 	case OverrideSlotPersist:
 		_ = os.Remove(overridePersistPath())
 	case OverrideSlotSession:
-		sessionOverride = defaultSessionOverride
+		sessionOverride = emptyOverride
 	}
 }
 

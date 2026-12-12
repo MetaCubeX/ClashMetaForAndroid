@@ -29,8 +29,7 @@ func Init(home, versionName, gitVersion string, platformVersion int) {
 		constant.Version = gitVersion
 	}
 	constant.Version = strings.ToLower(constant.Version)
-	app.ApplyVersionName(versionName)
-	app.ApplyPlatformVersion(platformVersion)
+	app.SetVersion(versionName, platformVersion)
 
 	process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
 		src, dst := metadata.RawSrcAddr, metadata.RawDstAddr
@@ -39,7 +38,7 @@ func Init(home, versionName, gitVersion string, platformVersion int) {
 			return "", process.ErrInvalidNetwork
 		}
 
-		uid := app.QuerySocketUid(metadata.RawSrcAddr, metadata.RawDstAddr)
+		uid := app.QuerySocketUid(src, dst)
 		pkg := app.QueryAppByUid(uid)
 
 		log.Debugln("[PKG] %s --> %s by %d[%s]", metadata.SourceAddress(), metadata.RemoteAddress(), uid, pkg)

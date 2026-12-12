@@ -11,36 +11,28 @@ import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 class RemoteService : BaseService(), IRemoteService {
     private val binder = this.wrap()
 
-    private var clash: ClashManager? = null
-    private var profile: ProfileManager? = null
-    private var clashBinder: IClashManager? = null
-    private var profileBinder: IProfileManager? = null
+    private lateinit var clash: ClashManager
+    private lateinit var profile: ProfileManager
+    private lateinit var clashBinder: IClashManager
+    private lateinit var profileBinder: IProfileManager
 
     override fun onCreate() {
         super.onCreate()
 
         clash = ClashManager(this)
         profile = ProfileManager(this)
-        clashBinder = clash?.wrap() as IClashManager?
-        profileBinder = profile?.wrap() as IProfileManager?
+        clashBinder = clash.wrap() as IClashManager
+        profileBinder = profile.wrap() as IProfileManager
     }
 
     override fun onDestroy() {
         super.onDestroy()
 
-        clash?.cancelAndJoinBlocking()
-        profile?.cancelAndJoinBlocking()
+        clash.cancelAndJoinBlocking()
+        profile.cancelAndJoinBlocking()
     }
 
-    override fun onBind(intent: Intent?): IBinder {
-        return binder
-    }
-
-    override fun clash(): IClashManager {
-        return clashBinder!!
-    }
-
-    override fun profile(): IProfileManager {
-        return profileBinder!!
-    }
+    override fun onBind(intent: Intent?): IBinder = binder
+    override fun clash(): IClashManager = clashBinder
+    override fun profile(): IProfileManager = profileBinder
 }

@@ -9,8 +9,6 @@ plugins {
 }
 
 dependencies {
-    compileOnly(project(":hideapi"))
-
     implementation(project(":core"))
     implementation(project(":service"))
     implementation(project(":design"))
@@ -19,17 +17,9 @@ dependencies {
     implementation(libs.kotlin.coroutine)
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity)
-    implementation(libs.androidx.fragment)
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.coordinator)
-    implementation(libs.androidx.recyclerview)
     implementation(libs.google.material)
     implementation(libs.quickie.bundled)
-    implementation(libs.androidx.activity.ktx)
-}
-
-tasks.getByName("clean", type = Delete::class) {
-    delete(file("release"))
 }
 
 val geoFilesDownloadDir = "src/main/assets"
@@ -39,7 +29,6 @@ task("downloadGeoFiles") {
     val geoFilesUrls = mapOf(
         "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb" to "geoip.metadb",
         "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat" to "geosite.dat",
-        // "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country.mmdb" to "country.mmdb",
         "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb" to "ASN.mmdb",
         "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/BundleMRS.7z" to "BundleMRS.7z",
     )
@@ -68,5 +57,5 @@ afterEvaluate {
 }
 
 tasks.getByName("clean", type = Delete::class) {
-    delete(file(geoFilesDownloadDir))
+    delete(file("release"), file(geoFilesDownloadDir))
 }

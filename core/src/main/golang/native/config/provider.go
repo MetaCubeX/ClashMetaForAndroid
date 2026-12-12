@@ -11,20 +11,13 @@ const (
 	RULES   = "rules"
 )
 
-func forEachProviders(rawCfg *config.RawConfig, fun func(index int, total int, key string, provider map[string]any, prefix string)) {
-	total := len(rawCfg.ProxyProvider) + len(rawCfg.RuleProvider)
-	index := 0
-
+func forEachProvider(rawCfg *config.RawConfig, fun func(key string, provider map[string]any, prefix string)) {
 	for k, v := range rawCfg.ProxyProvider {
-		fun(index, total, k, v, PROXIES)
-
-		index++
+		fun(k, v, PROXIES)
 	}
 
 	for k, v := range rawCfg.RuleProvider {
-		fun(index, total, k, v, RULES)
-
-		index++
+		fun(k, v, RULES)
 	}
 }
 

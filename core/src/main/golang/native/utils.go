@@ -2,10 +2,7 @@ package main
 
 import "C"
 
-import (
-	"encoding/json"
-	"reflect"
-)
+import "encoding/json"
 
 func marshalJson(obj any) *C.char {
 	res, err := json.Marshal(obj)
@@ -16,17 +13,9 @@ func marshalJson(obj any) *C.char {
 	return C.CString(string(res))
 }
 
-func marshalString(obj any) *C.char {
-	if obj == nil {
+func marshalError(err error) *C.char {
+	if err == nil {
 		return nil
 	}
-
-	switch o := obj.(type) {
-	case error:
-		return C.CString(o.Error())
-	case string:
-		return C.CString(o)
-	}
-
-	panic("invalid marshal type " + reflect.TypeOf(obj).Name())
+	return C.CString(err.Error())
 }

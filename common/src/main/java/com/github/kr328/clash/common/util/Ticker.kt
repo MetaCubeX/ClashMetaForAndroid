@@ -10,14 +10,9 @@ fun CoroutineScope.ticker(period: Long): Channel<Long> {
     val channel = Channel<Long>(Channel.RENDEZVOUS)
 
     launch {
-        try {
-            while (isActive) {
-                channel.send(System.currentTimeMillis())
-
-                delay(period)
-            }
-        } catch (ignored: Exception) {
-
+        while (isActive) {
+            channel.send(System.currentTimeMillis())
+            delay(period)
         }
     }
 

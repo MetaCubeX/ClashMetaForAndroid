@@ -6,8 +6,6 @@ import com.github.kr328.clash.design.LogsDesign
 import com.github.kr328.clash.design.model.LogFile
 import com.github.kr328.clash.util.logsDir
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 class LogsActivity : BaseActivity<LogsDesign>() {
@@ -17,51 +15,35 @@ class LogsActivity : BaseActivity<LogsDesign>() {
 
         setContentDesign(design)
 
-        while (isActive) {
-            select<Unit> {
-                events.onReceive {
-                    when (it) {
-                        Event.ActivityStart -> {
-                            val files = withContext(Dispatchers.IO) {
-                                loadFiles()
-                            }
-
-                            design.patchLogs(files)
+        handleRequests(design, onEvent = {
+            if (it == Event.ActivityStart) {
+                design.patchLogs(withContext(Dispatchers.IO) { loadFiles() })
+            }
+        }) {
+            when (it) {
+                LogsDesign.Request.StartLogcat -> {
+                    startActivity(LogcatActivity::class.intent)
+                    finish()
+                }
+                LogsDesign.Request.DeleteAll -> {
+                    if (design.requestDeleteAll()) {
+                        withContext(Dispatchers.IO) {
+                            logsDir.deleteRecursively()
                         }
-                        else -> Unit
+
+                        events.trySend(Event.ActivityStart)
                     }
                 }
-                design.requests.onReceive {
-                    when (it) {
-                        LogsDesign.Request.StartLogcat -> {
-                            startActivity(LogcatActivity::class.intent)
-                            finish()
-                        }
-                        LogsDesign.Request.DeleteAll -> {
-                            if (design.requestDeleteAll()) {
-                                withContext(Dispatchers.IO) {
-                                    deleteAllLogs()
-                                }
-
-                                events.trySend(Event.ActivityStart)
-                            }
-                        }
-                        is LogsDesign.Request.OpenFile -> {
-                            startActivity(LogcatActivity::class.intent.setFileName(it.file.fileName))
-                        }
-                    }
+                is LogsDesign.Request.OpenFile -> {
+                    startActivity(LogcatActivity::class.intent.setFileName(it.file.fileName))
                 }
             }
         }
     }
 
     private fun loadFiles(): List<LogFile> {
-        val list = cacheDir.resolve("logs").listFiles()?.toList() ?: emptyList()
+        val list = logsDir.listFiles().orEmpty()
 
         return list.mapNotNull { LogFile.parseFromFileName(it.name) }
-    }
-
-    private fun deleteAllLogs() {
-        logsDir.deleteRecursively()
     }
 }

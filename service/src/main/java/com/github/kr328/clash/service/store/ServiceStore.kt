@@ -2,7 +2,6 @@ package com.github.kr328.clash.service.store
 
 import android.content.Context
 import com.github.kr328.clash.common.store.Store
-import com.github.kr328.clash.common.store.asStoreProvider
 import com.github.kr328.clash.service.PreferenceProvider
 import com.github.kr328.clash.service.model.AccessControlMode
 import com.github.kr328.clash.service.model.LandingProxy
@@ -13,11 +12,7 @@ import kotlinx.serialization.json.Json
 import java.util.*
 
 class ServiceStore(context: Context) {
-    private val store = Store(
-        PreferenceProvider
-            .createSharedPreferencesFromContext(context)
-            .asStoreProvider()
-    )
+    private val store = Store(PreferenceProvider.createSharedPreferencesFromContext(context))
 
     var activeProfile: UUID? by store.typedString(
         key = "active_profile",

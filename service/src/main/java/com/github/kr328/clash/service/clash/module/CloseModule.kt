@@ -4,9 +4,7 @@ import android.app.Service
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
 
-class CloseModule(service: Service) : Module<CloseModule.RequestClose>(service) {
-    object RequestClose
-
+class CloseModule(service: Service) : Module<Unit>(service) {
     override suspend fun run() {
         val broadcasts = receiveBroadcast {
             addAction(Intents.ACTION_CLASH_REQUEST_STOP)
@@ -16,6 +14,6 @@ class CloseModule(service: Service) : Module<CloseModule.RequestClose>(service) 
 
         Log.d("User request close")
 
-        return enqueueEvent(RequestClose)
+        enqueueEvent(Unit)
     }
 }

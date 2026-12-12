@@ -1,6 +1,5 @@
 package com.github.kr328.clash.design.preference
 
-import android.graphics.drawable.Drawable
 import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -9,9 +8,7 @@ import com.github.kr328.clash.design.databinding.PreferenceClickableBinding
 import com.github.kr328.clash.design.util.layoutInflater
 
 interface ClickablePreference : Preference {
-    var title: CharSequence
-
-    var icon: Drawable?
+    val title: CharSequence
     var summary: CharSequence?
 
     fun clicked(clicked: () -> Unit)
@@ -27,17 +24,8 @@ fun PreferenceScreen.clickable(
         .inflate(context.layoutInflater, root, false)
 
     val impl = object : ClickablePreference {
-        override var icon: Drawable?
-            get() = binding.iconView.background
-            set(value) {
-                binding.iconView.background = value
-                binding.iconView.visibility = if (value == null) View.GONE else View.VISIBLE
-            }
-        override var title: CharSequence
+        override val title: CharSequence
             get() = binding.titleView.text
-            set(value) {
-                binding.titleView.text = value
-            }
         override var summary: CharSequence?
             get() = binding.summaryView.text
             set(value) {
@@ -54,21 +42,15 @@ fun PreferenceScreen.clickable(
         }
     }
 
-    impl.title = context.getText(title)
-
+    binding.titleView.text = context.getText(title)
     if (icon != null) {
-        impl.icon = context.getDrawableCompat(icon)
+        binding.iconView.background = context.getDrawableCompat(icon)
+        binding.iconView.visibility = if (binding.iconView.background == null) View.GONE else View.VISIBLE
     }
-
-    if (summary != null) {
-        impl.summary = context.getText(summary)
-    } else {
-        impl.summary = null
-    }
-
+    impl.summary = summary?.let { context.getText(it) }
     impl.configure()
 
-    addElement(impl)
+    addElement(binding.root)
 
     return impl
 }

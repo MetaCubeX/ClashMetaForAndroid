@@ -32,9 +32,8 @@ func logDns(cfg *config.RawConfig) {
 	}
 }
 
-// UnmarshalAndPatch reads the profile at profilePath. An encrypted profile is
-// decrypted with secretKeys in addition to the global ones.
-func UnmarshalAndPatch(profilePath string, secretKeys ...string) (*config.RawConfig, error) {
+// readProfile decrypts with secretKeys in addition to the global ones.
+func readProfile(profilePath string, secretKeys ...string) (*config.RawConfig, error) {
 	configPath := P.Join(profilePath, "config.yaml")
 
 	configData, err := os.ReadFile(configPath)
@@ -47,7 +46,11 @@ func UnmarshalAndPatch(profilePath string, secretKeys ...string) (*config.RawCon
 		return nil, fmt.Errorf("decrypt config error: %w", err)
 	}
 
-	rawConfig, err := config.UnmarshalRawConfig(configData)
+	return config.UnmarshalRawConfig(configData)
+}
+
+func UnmarshalAndPatch(profilePath string, secretKeys ...string) (*config.RawConfig, error) {
+	rawConfig, err := readProfile(profilePath, secretKeys...)
 	if err != nil {
 		return nil, err
 	}
@@ -57,15 +60,6 @@ func UnmarshalAndPatch(profilePath string, secretKeys ...string) (*config.RawCon
 	}
 
 	return rawConfig, nil
-}
-
-func Parse(rawConfig *config.RawConfig) (*config.Config, error) {
-	cfg, err := config.ParseRawConfig(rawConfig)
-	if err != nil {
-		return nil, err
-	}
-
-	return cfg, nil
 }
 
 // stripInbounds disables everything that accepts connections, so a profile can
@@ -143,7 +137,7 @@ func Load(path string, preview bool) error {
 
 	logDns(rawCfg)
 
-	cfg, err := Parse(rawCfg)
+	cfg, err := config.ParseRawConfig(rawCfg)
 	if err != nil {
 		log.Errorln("Load %s: %s", path, err.Error())
 

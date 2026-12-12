@@ -15,23 +15,29 @@ import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.StatusProvider
 import kotlinx.coroutines.channels.Channel
 
-class StaticNotificationModule(service: Service) : Module<Unit>(service) {
-    private val builder = NotificationCompat.Builder(service, CHANNEL_ID)
+internal fun Service.statusNotification() =
+    NotificationCompat.Builder(this, StaticNotificationModule.CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_logo_service)
         .setOngoing(true)
-        .setColor(service.getColorCompat(R.color.color_clash))
+        .setColor(getColorCompat(R.color.color_clash))
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
+
+internal fun Service.runningNotification() =
+    statusNotification()
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setContentIntent(
             PendingIntent.getActivity(
-                service,
+                this,
                 R.id.nf_clash_status,
                 Intent().setComponent(Components.MAIN_ACTIVITY)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 pendingIntentFlags(PendingIntent.FLAG_UPDATE_CURRENT)
             )
         )
+
+class StaticNotificationModule(service: Service) : Module<Unit>(service) {
+    private val builder = service.runningNotification()
 
     override suspend fun run() {
         val loaded = receiveBroadcast(capacity = Channel.CONFLATED) {
@@ -65,15 +71,9 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
         }
 
         fun notifyLoadingNotification(service: Service) {
-            val notification =
-                NotificationCompat.Builder(service, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_logo_service)
-                    .setOngoing(true)
-                    .setColor(service.getColorCompat(R.color.color_clash))
-                    .setOnlyAlertOnce(true)
-                    .setShowWhen(false)
-                    .setContentTitle(service.getText(R.string.loading))
-                    .build()
+            val notification = service.statusNotification()
+                .setContentTitle(service.getText(R.string.loading))
+                .build()
 
             service.startForegroundCompat(R.id.nf_clash_status, notification)
         }

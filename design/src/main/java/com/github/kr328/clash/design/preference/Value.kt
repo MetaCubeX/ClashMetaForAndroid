@@ -30,20 +30,3 @@ interface NullableTextAdapter<T> {
         }
     }
 }
-
-interface TextAdapter<T> {
-    fun from(value: T): String
-    fun to(text: String): T
-
-    companion object {
-        val String = object : TextAdapter<String> {
-            override fun from(value: String): String {
-                return value
-            }
-
-            override fun to(text: String): String {
-                return text
-            }
-        }
-    }
-}

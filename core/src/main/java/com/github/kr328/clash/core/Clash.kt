@@ -10,8 +10,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.InetSocketAddress
 
@@ -47,10 +45,6 @@ object Clash {
 
     fun forceGc() {
         Bridge.nativeForceGc()
-    }
-
-    fun suspendCore(suspended: Boolean) {
-        Bridge.nativeSuspend(suspended)
     }
 
     fun queryTunnelState(): TunnelState {
@@ -120,16 +114,10 @@ object Clash {
     }
 
     fun queryGroupNames(excludeNotSelectable: Boolean): List<String> {
-        val names = Json.Default.decodeFromString(
-            JsonArray.serializer(),
+        return Json.decodeFromString(
+            ListSerializer(String.serializer()),
             Bridge.nativeQueryGroupNames(excludeNotSelectable)
         )
-
-        return names.map {
-            require(it.jsonPrimitive.isString)
-
-            it.jsonPrimitive.content
-        }
     }
 
     fun queryGroup(name: String, sort: ProxySort): ProxyGroup {
@@ -142,10 +130,6 @@ object Clash {
         return CompletableDeferred<Unit>().apply {
             Bridge.nativeHealthCheck(this, name)
         }
-    }
-
-    fun healthCheckAll() {
-        Bridge.nativeHealthCheckAll()
     }
 
     fun patchSelector(selector: String, name: String): Boolean {
@@ -163,12 +147,7 @@ object Clash {
             Bridge.nativeFetchAndValid(
                 object : FetchCallback {
                     override fun report(statusJson: String) {
-                        reportStatus(
-                            Json.Default.decodeFromString(
-                                FetchStatus.serializer(),
-                                statusJson
-                            )
-                        )
+                        reportStatus(Json.decodeFromString(FetchStatus.serializer(), statusJson))
                     }
 
                     override fun complete(error: String?) {
@@ -272,12 +251,7 @@ object Clash {
     }
 
     fun queryProviders(): List<Provider> {
-        val providers =
-            Json.Default.decodeFromString(JsonArray.serializer(), Bridge.nativeQueryProviders())
-
-        return List(providers.size) {
-            Json.Default.decodeFromJsonElement(Provider.serializer(), providers[it])
-        }
+        return Json.decodeFromString(ListSerializer(Provider.serializer()), Bridge.nativeQueryProviders())
     }
 
     fun updateProvider(type: Provider.Type, name: String): CompletableDeferred<Unit> {
@@ -311,13 +285,6 @@ object Clash {
         Bridge.nativeClearOverride(slot.ordinal)
     }
 
-    fun queryConfiguration(): UiConfiguration {
-        return Json.Default.decodeFromString(
-            UiConfiguration.serializer(),
-            Bridge.nativeQueryConfiguration()
-        )
-    }
-
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {
         return Channel<LogMessage>(32).apply {
             Bridge.nativeSubscribeLogcat(object : LogcatInterface {
@@ -340,19 +307,15 @@ object Clash {
         return parseAgeKeyPair(checkNotNull(Bridge.nativeGenHybridKeyPair()))
     }
 
-    fun veritySecretKeys(vararg secretKeys: String): Boolean {
-        return Bridge.nativeVeritySecretKeys(secretKeys.firstOrNull() ?: "")
-    }
+    fun veritySecretKeys(secretKeys: String): Boolean = Bridge.nativeVeritySecretKeys(secretKeys)
 
-    fun toPublicKeys(vararg secretKeys: String): List<String> {
-        return Bridge.nativeToPublicKeys(secretKeys.firstOrNull() ?: "")
+    fun toPublicKeys(secretKeys: String): List<String> {
+        return Bridge.nativeToPublicKeys(secretKeys)
             ?.let { Json.Default.decodeFromString(ListSerializer(String.serializer()), it) }
             ?: emptyList()
     }
 
-    fun verityPublicKeys(vararg publicKeys: String): Boolean {
-        return Bridge.nativeVerityPublicKeys(publicKeys.firstOrNull() ?: "")
-    }
+    fun verityPublicKeys(publicKeys: String): Boolean = Bridge.nativeVerityPublicKeys(publicKeys)
 
     private fun parseAgeKeyPair(value: String): AgeKeyPair {
         return Json.Default.decodeFromString(AgeKeyPair.serializer(), value)

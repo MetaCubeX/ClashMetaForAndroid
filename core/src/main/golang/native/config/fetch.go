@@ -65,10 +65,6 @@ func openUrl(ctx context.Context, url string) (io.ReadCloser, fetchHeader, error
 	}, nil
 }
 
-func openContent(url string) (io.ReadCloser, error) {
-	return app.OpenContent(url)
-}
-
 // fetch downloads url to file. The file is replaced only after a complete
 // download; requireContent also keeps it when the download is empty.
 func fetch(url *U.URL, file string, requireContent bool) (fetchHeader, error) {
@@ -83,7 +79,7 @@ func fetch(url *U.URL, file string, requireContent bool) (fetchHeader, error) {
 	case "http", "https":
 		reader, header, err = openUrl(ctx, url.String())
 	case "content":
-		reader, err = openContent(url.String())
+		reader, err = app.OpenContent(url.String())
 	default:
 		err = fmt.Errorf("unsupported scheme %s of %s", url.Scheme, url)
 	}
@@ -180,7 +176,7 @@ func verify(rawCfg *config.RawConfig) error {
 	verifyLock.Lock()
 	defer verifyLock.Unlock()
 
-	cfg, err := Parse(rawCfg)
+	cfg, err := config.ParseRawConfig(rawCfg)
 	if err != nil {
 		return err
 	}
@@ -207,7 +203,7 @@ func fetchProviders(rawCfg *config.RawConfig, force bool, reportStatus func(stri
 	total := len(rawCfg.ProxyProvider) + len(rawCfg.RuleProvider)
 	slots := make(chan struct{}, providerFetchConcurrency)
 
-	forEachProviders(rawCfg, func(_ int, _ int, name string, provider map[string]any, prefix string) {
+	forEachProvider(rawCfg, func(name string, provider map[string]any, prefix string) {
 		group.Add(1)
 		slots <- struct{}{}
 

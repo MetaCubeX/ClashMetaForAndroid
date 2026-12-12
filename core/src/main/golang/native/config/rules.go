@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"strings"
 
 	"github.com/metacubex/mihomo/common/structure"
 	"github.com/metacubex/mihomo/common/yaml"
-	"github.com/metacubex/mihomo/component/age"
 	"github.com/metacubex/mihomo/config"
 	P "github.com/metacubex/mihomo/constant/provider"
 	RB "github.com/metacubex/mihomo/rules/bundle"
@@ -102,17 +100,7 @@ func QueryRules(profileDir, secretKey string, settings *RuleSettings, scope Rule
 // loadRuleConfig reads the profile at profileDir, with provider paths
 // resolved into it like loading does.
 func loadRuleConfig(profileDir, secretKey string, settings *RuleSettings) (*config.RawConfig, error) {
-	data, err := os.ReadFile(path.Join(profileDir, "config.yaml"))
-	if err != nil {
-		return nil, err
-	}
-
-	data, err = age.DecryptBytes(data, secretKey)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt config error: %w", err)
-	}
-
-	rawCfg, err := config.UnmarshalRawConfig(data)
+	rawCfg, err := readProfile(profileDir, secretKey)
 	if err != nil {
 		return nil, err
 	}
@@ -125,10 +113,7 @@ func loadRuleConfig(profileDir, secretKey string, settings *RuleSettings) (*conf
 		patchBypassChina(rawCfg, settings.BypassChina)
 	}
 
-	if err := patchProviders(rawCfg, profileDir); err != nil {
-		return nil, err
-	}
-
+	patchProviders(rawCfg, profileDir)
 	return rawCfg, nil
 }
 

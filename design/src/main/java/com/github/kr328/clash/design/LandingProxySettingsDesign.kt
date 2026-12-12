@@ -217,10 +217,7 @@ class LandingProxySettingsDesign(
 
             category(R.string.landing_proxy_list)
 
-            addElement(object : Preference {
-                override val view: View
-                    get() = proxyList
-            })
+            addElement(proxyList)
 
             launch(Dispatchers.Main) {
                 val group = withContext(Dispatchers.IO) { srvStore.landingFrontGroup }

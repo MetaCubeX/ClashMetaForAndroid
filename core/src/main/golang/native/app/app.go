@@ -10,20 +10,13 @@ var appVersionName string
 var platformVersion int
 var installedAppsUid = map[int]string{}
 
-func ApplyVersionName(versionName string) {
+func SetVersion(versionName string, sdk int) {
 	appVersionName = versionName
-}
-
-func ApplyPlatformVersion(version int) {
-	platformVersion = version
+	platformVersion = sdk
 }
 
 func VersionName() string {
 	return appVersionName
-}
-
-func PlatformVersion() int {
-	return platformVersion
 }
 
 func NotifyInstallAppsChanged(uidList string) {

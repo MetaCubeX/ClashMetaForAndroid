@@ -12,11 +12,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.reflect.KMutableProperty0
 
-interface SelectableListPreference<T> : ClickablePreference {
+interface SelectableListPreference : ClickablePreference {
     var selected: Int
 
     var listener: OnChangedListener?
 }
+
+internal fun PreferenceScreen.booleanOverride(
+    value: KMutableProperty0<Boolean?>,
+    @StringRes title: Int,
+    configure: SelectableListPreference.() -> Unit = {},
+) = selectableList(
+    value = value,
+    values = arrayOf(null, true, false),
+    valuesText = arrayOf(R.string.dont_modify, R.string.enabled, R.string.disabled),
+    title = title,
+    configure = configure,
+)
 
 fun <T> PreferenceScreen.selectableList(
     value: KMutableProperty0<T>,
@@ -24,9 +36,9 @@ fun <T> PreferenceScreen.selectableList(
     valuesText: Array<Int>,
     @StringRes title: Int,
     @DrawableRes icon: Int? = null,
-    configure: SelectableListPreference<T>.() -> Unit = {},
-): SelectableListPreference<T> {
-    val impl = object : SelectableListPreference<T>, ClickablePreference by clickable(title, icon) {
+    configure: SelectableListPreference.() -> Unit = {},
+): SelectableListPreference {
+    val impl = object : SelectableListPreference, ClickablePreference by clickable(title, icon) {
         override var selected: Int = 0
             set(value) {
                 field = value
@@ -54,7 +66,7 @@ fun <T> PreferenceScreen.selectableList(
 }
 
 private fun <T> PreferenceScreen.popupSelectMenu(
-    impl: SelectableListPreference<T>,
+    impl: SelectableListPreference,
     value: KMutableProperty0<T>,
     valuesText: List<CharSequence>,
     values: Array<T>,

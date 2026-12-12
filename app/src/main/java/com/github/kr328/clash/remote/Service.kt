@@ -10,21 +10,24 @@ import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.service.RemoteService
 import com.github.kr328.clash.service.remote.IRemoteService
 import com.github.kr328.clash.service.remote.unwrap
-import com.github.kr328.clash.util.unbindServiceSilent
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
 
-class Service(private val context: Application, val crashed: () -> Unit) {
-    val remote = Resource<IRemoteService>()
+class Service(private val context: Application, private val crashed: () -> Unit) {
+    private var remote: IRemoteService? = null
+    private val pending = mutableSetOf<Continuation<IRemoteService>>()
 
     private val connection = object : ServiceConnection {
         private var lastCrashed: Long = -1
 
         override fun onServiceConnected(name: ComponentName?, service: IBinder) {
-            remote.set(service.unwrap(IRemoteService::class))
+            setRemote(service.unwrap(IRemoteService::class))
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            remote.set(null)
+            setRemote(null)
 
             if (System.currentTimeMillis() - lastCrashed < TOGGLE_CRASHED_INTERVAL) {
                 unbind()
@@ -35,6 +38,35 @@ class Service(private val context: Application, val crashed: () -> Unit) {
             lastCrashed = System.currentTimeMillis()
             Log.w("RemoteService killed or crashed")
         }
+    }
+
+    suspend fun awaitRemote(): IRemoteService = suspendCancellableCoroutine { continuation ->
+        synchronized(this) {
+            val current = remote
+            if (current != null) {
+                continuation.resume(current)
+            } else {
+                pending.add(continuation)
+                continuation.invokeOnCancellation {
+                    synchronized(this) { pending.remove(continuation) }
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    private fun setRemote(service: IRemoteService?) {
+        remote = service
+        if (service != null) {
+            val waiting = pending.toList()
+            pending.clear()
+            waiting.forEach { it.resume(service) }
+        }
+    }
+
+    @Synchronized
+    fun resetIfCurrent(service: IRemoteService) {
+        if (remote === service) remote = null
     }
 
     fun bind() {
@@ -48,9 +80,12 @@ class Service(private val context: Application, val crashed: () -> Unit) {
     }
 
     fun unbind() {
-        context.unbindServiceSilent(connection)
-
-        remote.set(null)
+        try {
+            context.unbindService(connection)
+        } catch (_: Exception) {
+            // Binding may have failed.
+        }
+        setRemote(null)
     }
 
     companion object {

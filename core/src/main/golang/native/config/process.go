@@ -13,50 +13,38 @@ import (
 	C "github.com/metacubex/mihomo/constant"
 )
 
-var processors = []processor{
-	patchExternalController, // must before patchOverride, so we only apply ExternalController in Override settings
-	patchOverride,
-	patchGeneral,
-	patchProfile,
-	patchDns,
-	patchTun,
-	patchListeners,
-	patchProviders,
-	validConfig,
-}
-
-type processor func(cfg *config.RawConfig, profileDir string) error
-
-func patchOverride(cfg *config.RawConfig, _ string) error {
-	applyOverrides(cfg, ReadOverride(OverrideSlotPersist), ReadOverride(OverrideSlotSession))
-	return nil
-}
-
-func patchExternalController(cfg *config.RawConfig, _ string) error {
+func process(cfg *config.RawConfig, profileDir string) error {
+	// Only overrides may enable the external controller.
 	cfg.ExternalController = ""
 	cfg.ExternalControllerTLS = ""
+	applyOverrides(cfg, ReadOverride(OverrideSlotPersist), ReadOverride(OverrideSlotSession))
 
-	return nil
-}
-
-func patchGeneral(cfg *config.RawConfig, profileDir string) error {
 	cfg.Interface = ""
 	cfg.RoutingMark = 0
 	if cfg.ExternalController != "" || cfg.ExternalControllerTLS != "" {
 		cfg.ExternalUI = profileDir + "/ui"
 	}
 
-	return nil
-}
-
-func patchProfile(cfg *config.RawConfig, _ string) error {
 	cfg.Profile.StoreSelected = false
 	cfg.Profile.StoreFakeIP = true
+	patchDns(cfg)
+	cfg.Tun.Enable = false
+	cfg.Tun.AutoRoute = false
+	cfg.Tun.AutoDetectInterface = false
+	patchListeners(cfg)
+	patchProviders(cfg, profileDir)
 
+	if len(cfg.Proxy) == 0 && len(cfg.ProxyProvider) == 0 {
+		return errors.New("profile does not contain `proxies` or `proxy-providers`")
+	}
+
+	if _, err := regexp2.Compile(cfg.ClashForAndroid.UiSubtitlePattern, 0); err != nil {
+		return fmt.Errorf("compile ui-subtitle-pattern: %s", err.Error())
+	}
 	return nil
 }
 
-func patchDns(cfg *config.RawConfig, _ string) error {
+func patchDns(cfg *config.RawConfig) {
 	if !cfg.DNS.Enable {
 		cfg.DNS = config.DefaultRawConfig().DNS
 		cfg.DNS.Enable = true
@@ -71,34 +59,22 @@ func patchDns(cfg *config.RawConfig, _ string) error {
 	if cfg.ClashForAndroid.AppendSystemDNS {
 		cfg.DNS.NameServer = append(cfg.DNS.NameServer, "system://")
 	}
-
-	return nil
 }
 
-func patchTun(cfg *config.RawConfig, _ string) error {
-	cfg.Tun.Enable = false
-	cfg.Tun.AutoRoute = false
-	cfg.Tun.AutoDetectInterface = false
-	return nil
-}
-
-func patchListeners(cfg *config.RawConfig, _ string) error {
+func patchListeners(cfg *config.RawConfig) {
 	newListeners := make([]map[string]any, 0, len(cfg.Listeners))
 	for _, mapping := range cfg.Listeners {
-		if proxyType, existType := mapping["type"].(string); existType {
-			switch proxyType {
-			case "tproxy", "redir", "tun":
-				continue // remove those listeners which is not supported
-			}
+		switch mapping["type"] {
+		case "tproxy", "redir", "tun":
+			continue
 		}
 		newListeners = append(newListeners, mapping)
 	}
 	cfg.Listeners = newListeners
-	return nil
 }
 
-func patchProviders(cfg *config.RawConfig, profileDir string) error {
-	forEachProviders(cfg, func(index int, total int, key string, provider map[string]any, prefix string) {
+func patchProviders(cfg *config.RawConfig, profileDir string) {
+	forEachProvider(cfg, func(_ string, provider map[string]any, prefix string) {
 		path, _ := provider["path"].(string)
 		if len(path) > 0 {
 			path = common.ResolveAsRoot(path)
@@ -109,28 +85,4 @@ func patchProviders(cfg *config.RawConfig, profileDir string) error {
 		}
 		provider["path"] = profileDir + "/providers/" + path
 	})
-
-	return nil
-}
-
-func validConfig(cfg *config.RawConfig, _ string) error {
-	if len(cfg.Proxy) == 0 && len(cfg.ProxyProvider) == 0 {
-		return errors.New("profile does not contain `proxies` or `proxy-providers`")
-	}
-
-	if _, err := regexp2.Compile(cfg.ClashForAndroid.UiSubtitlePattern, 0); err != nil {
-		return fmt.Errorf("compile ui-subtitle-pattern: %s", err.Error())
-	}
-
-	return nil
-}
-
-func process(cfg *config.RawConfig, profileDir string) error {
-	for _, p := range processors {
-		if err := p(cfg, profileDir); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }

@@ -1,9 +1,5 @@
 package com.github.kr328.clash
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.setUUID
 import com.github.kr328.clash.common.util.ticker
@@ -96,32 +92,23 @@ class ProfilesActivity : BaseActivity<ProfilesDesign>() {
         }
     }
 
-    override fun onProfileUpdateCompleted(uuid: UUID?) {
-        if(uuid == null)
-            return;
+    override fun onProfileUpdateCompleted(uuid: UUID) {
         launch {
-            var name: String? = null;
-            withProfile {
-                name = queryByUUID(uuid)?.name
-            }
+            val name = withProfile { queryByUUID(uuid)?.name }
             design?.showToast(
                 getString(R.string.toast_profile_updated_complete, name),
                 ToastDuration.Long
             )
         }
     }
-    override fun onProfileUpdateFailed(uuid: UUID?, reason: String?) {
-        if(uuid == null)
-            return;
+
+    override fun onProfileUpdateFailed(uuid: UUID, reason: String?) {
         launch {
-            var name: String? = null;
-            withProfile {
-                name = queryByUUID(uuid)?.name
-            }
+            val name = withProfile { queryByUUID(uuid)?.name }
             design?.showToast(
                 getString(R.string.toast_profile_updated_failed, name, reason),
                 ToastDuration.Long
-            ){
+            ) {
                 setAction(R.string.edit) {
                     startActivity(PropertiesActivity::class.intent.setUUID(uuid))
                 }

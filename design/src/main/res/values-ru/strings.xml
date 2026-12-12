@@ -29,8 +29,6 @@
     <string name="format_minutes_ago">%d мин. назад</string>
     <string name="format_hours_ago">%d час. назад</string>
     <string name="format_days_ago">%d дн. назад</string>
-    <string name="format_months_ago">%d мес. назад</string>
-    <string name="format_years_ago">%d лет назад</string>
 
     <string name="create_profile">Создать профиль</string>
     <string name="file">Файл</string>
@@ -60,7 +58,6 @@
     <string name="age_secret_key">Секретный ключ Age</string>
     <string name="age_secret_key_hint">AGE-SECRET-KEY-… (необязательно)</string>
     <string name="age_secret_key_error">Недопустимый формат. Ключ должен начинаться с AGE-SECRET-KEY-</string>
-    <string name="age_key_helper">Ключ Age</string>
     <string name="age_key_category">Ключ Age</string>
     <string name="age_key_generate_summary">Нажмите, чтобы сгенерировать</string>
     <string name="age_public_key">Открытый ключ Age</string>
@@ -129,8 +126,6 @@
     <string name="bypass_private_network_summary">Игнорировать адреса частных сетей</string>
     <string name="dns_hijacking">Перехват DNS</string>
     <string name="dns_hijacking_summary">Обрабатывать все DNS запросы</string>
-    <string name="block_loopback">Заблокировать loopback</string>
-    <string name="block_loopback_summary">Заблокировать loopback-соединения</string>
     <string name="allow_bypass">Разрешить обход</string>
     <string name="allow_bypass_summary">Разрешить приложениям обходить VPN соединение</string>
     <string name="system_proxy">Системный прокси</string>
@@ -209,12 +204,8 @@
     <string name="clash_meta_for_android">Clash Meta для Android</string>
 
     <string name="document">Документ</string>
-    <string name="feedback">Обратная связь</string>
     <string name="sources">Исходный код</string>
-    <string name="donate">Сделать пожертвование</string>
     <string name="clash_wiki">Clash Wiki</string>
-    <string name="github_issues">Сообщения об ошибках на GitHub</string>
-    <string name="google_play">Google Play</string>
     <string name="clash_meta_core">Ядро Clash Meta</string>
     <string name="clash_wiki_url" translatable="false">https://github.com/Dreamacro/clash/wiki</string>
     <string name="meta_github_url" translatable="false">https://github.com/MetaCubeX/ClashMetaForAndroid</string>
@@ -222,8 +213,6 @@
 
     <string name="tips_properties"><![CDATA[Принимается только <strong>конфиг Clash</strong> (включая <strong>Прокси</strong>/<strong>Правила</strong>)]]></string>
     <string name="tips_help"><![CDATA[Clash Meta для Android — <strong>бесплатен</strong> и мы <strong>НЕ</strong> предоставляем по нему поддержку]]></string>
-
-    <string name="google_play_url" translatable="false">https://play.google.com/store/apps/details?id=com.github.kr328.clash</string>
 
     <string name="app">Приложение</string>
     <string name="service">Сервис</string>
@@ -280,9 +269,6 @@
     <string name="invalid_log_file">Недопустимый лог файл</string>
     <string name="unable_to_start_vpn">Не удалось запустить компонент VPN</string>
 
-    <string name="version_updated">Приложение обновлено</string>
-    <string name="version_updated_tips">Настройки были сброшены, старые профили необходимо сохранить повторно</string>
-
     <string name="mode_switch_tips">Действует только для текущей сессии</string>
 
     <string name="clash_meta_wiki">Clash Meta Wiki</string>
@@ -295,22 +281,9 @@
     <string name="find_process_mode">Найти режим процесса</string>
 
     <string name="sniffer_setting">Настройки перехвата доменов</string>
-    <string name="sniffer">Перехват доменов</string>
-    <string name="sniffing">Режим перехвата доменов</string>
     <string name="force_domain">Принудительный перехват доменов</string>
     <string name="skip_domain">Исключения перехвата доменов</string>
-    <string name="port_whitelist">Список портов для перехвата</string>
-    <string name="disable_sniffer">Отключить перехват доменов</string>
-    <string name="sniffer_config">Использовать перехват доменов из конфига</string>
-    <string name="sniffer_override">Переопределить настройки перехвата доменов</string>
 
-    <string name="geox_url_setting">Настройка GeoX URL</string>
-    <string name="geox_geoip">GeoIP URL</string>
-    <string name="geox_mmdb">MMDB URL</string>
-    <string name="geox_geosite">Geosite URL</string>
-    <string name="geoip_url" translatable="false">https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/geoip.dat</string>
-    <string name="mmdb_url" translatable="false">https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country.mmdb</string>
-    <string name="geosite_url" translatable="false">https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/geosite.dat</string>
     <string name="geox_files" >Geo Files</string>
     <string name="import_geoip_file">Import GeoIP Database</string>
     <string name="press_to_import">Press to import...</string>

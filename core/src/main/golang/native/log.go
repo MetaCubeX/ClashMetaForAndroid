@@ -23,20 +23,22 @@ func init() {
 		defer log.UnSubscribe(sub)
 
 		for msg := range sub {
-			cPayload := C.CString(msg.Payload)
-
+			var priority C.int
 			switch msg.LogLevel {
 			case log.INFO:
-				C.log_info(cPayload)
+				priority = C.ANDROID_LOG_INFO
 			case log.ERROR:
-				C.log_error(cPayload)
+				priority = C.ANDROID_LOG_ERROR
 			case log.WARNING:
-				C.log_warn(cPayload)
+				priority = C.ANDROID_LOG_WARN
 			case log.DEBUG:
-				C.log_debug(cPayload)
+				priority = C.ANDROID_LOG_DEBUG
 			case log.SILENT:
-				C.log_verbose(cPayload)
+				priority = C.ANDROID_LOG_VERBOSE
+			default:
+				continue
 			}
+			C.write_log(priority, C.CString(msg.Payload))
 		}
 	}()
 }

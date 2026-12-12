@@ -34,8 +34,6 @@
     <string name="format_minutes_ago">%d min ago</string>
     <string name="format_hours_ago">%d hours ago</string>
     <string name="format_days_ago">%d days ago</string>
-    <string name="format_months_ago">%d months ago</string>
-    <string name="format_years_ago">%d years ago</string>
 
     <string name="create_profile">Create Profile</string>
     <string name="file">File</string>
@@ -65,7 +63,6 @@
     <string name="age_secret_key">Age Secret Key</string>
     <string name="age_secret_key_hint">AGE-SECRET-KEY-… (optional)</string>
     <string name="age_secret_key_error">Invalid format. Key should start with AGE-SECRET-KEY-</string>
-    <string name="age_key_helper">Age Key</string>
     <string name="age_key_category">Age Key</string>
     <string name="age_key_generate_summary">Tap to generate</string>
     <string name="age_key_type_x25519" translatable="false">X25519</string>
@@ -143,8 +140,6 @@
     <string name="bypass_china_network_summary">Connect directly to mainland China domains and IPs</string>
     <string name="dns_hijacking">DNS Hijacking</string>
     <string name="dns_hijacking_summary">Handle all dns packet</string>
-    <string name="block_loopback">Block Loopback</string>
-    <string name="block_loopback_summary">Block loopback connections</string>
     <string name="allow_bypass">Allow Bypass</string>
     <string name="allow_bypass_summary">Allows all apps to bypass this VPN connection</string>
     <string name="allow_ipv6">Allow Ipv6</string>
@@ -235,12 +230,8 @@
     <string name="clash_meta_for_android">Clash Meta for Android</string>
 
     <string name="document">Document</string>
-    <string name="feedback">Feedback</string>
     <string name="sources">Sources</string>
-    <string name="donate">Donate</string>
     <string name="clash_wiki">Clash Wiki</string>
-    <string name="github_issues">Github Issues</string>
-    <string name="google_play">Google Play</string>
     <string name="clash_meta_core">Clash Meta Core</string>
     <string name="clash_wiki_url" translatable="false">https://github.com/Dreamacro/clash/wiki</string>
     <string name="meta_github_url" translatable="false">https://github.com/MetaCubeX/ClashMetaForAndroid</string>
@@ -248,8 +239,6 @@
 
     <string name="tips_properties"><![CDATA[Accept Only <strong>Clash Config</strong>(including <strong>Proxy</strong>/<strong>Rules</strong>)]]></string>
     <string name="tips_help"><![CDATA[Clash Meta for Android is a <strong>freeware</strong> and we do <strong>NOT</strong> provide any service for it]]></string>
-
-    <string name="google_play_url" translatable="false">https://play.google.com/store/apps/details?id=com.github.kr328.clash</string>
 
     <string name="app">App</string>
     <string name="service">Service</string>
@@ -313,9 +302,6 @@
     <string name="invalid_log_file">Invalid log file</string>
     <string name="unable_to_start_vpn">Unable to start VPN component</string>
 
-    <string name="version_updated">App Updated</string>
-    <string name="version_updated_tips">The settings have been reseted and the old profiles needs to be saved again.</string>
-
     <string name="mode_switch_tips">Valid only for current session</string>
 
     <string name="clash_meta_wiki">Clash Meta Wiki</string>
@@ -328,7 +314,6 @@
     <string name="find_process_mode">Find Process Mode</string>
 
     <string name="sniffer_setting">Sniffer Setting</string>
-    <string name="sniffer">Sniffer</string>
     <string name="force_dns_mapping">Force DNS Mapping</string>
     <string name="parse_pure_ip">Parse Pure IP</string>
     <string name="override_destination">Override Destination</string>
@@ -343,13 +328,6 @@
     <string name="sniff_tls_override_destination">Sniff TLS Override Destination</string>
     <string name="sniff_quic_override_destination">Sniff QUIC Override Destination</string>
 
-    <string name="geox_url_setting">GeoX Url Setting</string>
-    <string name="geox_geoip">GeoIp Url</string>
-    <string name="geox_mmdb">MMDB Url</string>
-    <string name="geox_geosite">Geosite Url</string>
-    <string name="geoip_url" translatable="false">https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geoip.dat</string>
-    <string name="mmdb_url" translatable="false">https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/country.mmdb</string>
-    <string name="geosite_url" translatable="false">https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat</string>
     <string name="geox_files" >Geo Files</string>
     <string name="import_geoip_file">Import GeoIP Database</string>
     <string name="import_geosite_file">Import GeoSite Database</string>

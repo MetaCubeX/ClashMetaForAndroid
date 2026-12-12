@@ -1,110 +1,119 @@
 package com.github.kr328.clash.design.preference
 
 import android.content.Context
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.adapter.EditableTextListAdapter
+import com.github.kr328.clash.design.adapter.EditableTextMapAdapter
+import com.github.kr328.clash.design.databinding.DialogEditableMapTextFieldBinding
 import com.github.kr328.clash.design.dialog.requestModelTextInput
-import kotlinx.coroutines.*
+import com.github.kr328.clash.design.util.layoutInflater
+import com.github.kr328.clash.design.util.root
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import kotlin.reflect.KMutableProperty0
 
-interface EditableTextListPreference<T> : ClickablePreference {
-    var placeholder: CharSequence?
-
-    var list: List<T>?
-}
-
-fun <T> PreferenceScreen.editableTextList(
-    value: KMutableProperty0<List<T>?>,
-    adapter: TextAdapter<T>,
+private fun <T> PreferenceScreen.editableCollection(
+    value: KMutableProperty0<T?>,
     @StringRes title: Int,
-    @DrawableRes icon: Int? = null,
-    @StringRes placeholder: Int? = null,
-    configure: EditableTextListPreference<T>.() -> Unit = {},
-): EditableTextListPreference<T> {
-    val impl =
-        object : EditableTextListPreference<T>, ClickablePreference by clickable(title, icon) {
-            override var list: List<T>? = null
-                set(value) {
-                    field = value
+    configure: ClickablePreference.() -> Unit,
+    size: (T) -> Int,
+    edit: suspend (T?, CharSequence) -> T?,
+) {
+    val preference = clickable(title).apply(configure)
 
-                    when {
-                        value == null -> {
-                            this.summary = this.placeholder
-                        }
-                        value.isEmpty() -> {
-                            this.summary = context.getString(R.string.empty)
-                        }
-                        else -> {
-                            this.summary = context.getString(R.string.format_elements, value.size)
-                        }
-                    }
-                }
-            override var placeholder: CharSequence? = null
+    fun updateSummary(current: T?) {
+        preference.summary = when (val count = current?.let(size)) {
+            null -> context.getText(R.string.dont_modify)
+            0 -> context.getString(R.string.empty)
+            else -> context.getString(R.string.format_elements, count)
         }
-
-    if (placeholder != null) {
-        impl.placeholder = context.getText(placeholder)
     }
 
-    impl.configure()
-
     launch(Dispatchers.Main) {
-        val v = withContext(Dispatchers.IO) {
-            value.get()
-        }
-
-        impl.list = v
-
-        impl.clicked {
-            this@editableTextList.launch(Dispatchers.Main) {
-                val newList = requestEditTextList(
-                    impl.list,
-                    context,
-                    adapter,
-                    impl.title
-                )
-
-                withContext(Dispatchers.IO) {
-                    value.set(newList)
-                }
-
-                impl.list = newList
+        var current = withContext(Dispatchers.IO) { value.get() }
+        updateSummary(current)
+        preference.clicked {
+            this@editableCollection.launch(Dispatchers.Main) {
+                val updated = edit(current, preference.title)
+                withContext(Dispatchers.IO) { value.set(updated) }
+                current = updated
+                updateSummary(updated)
             }
         }
     }
-
-    return impl
 }
 
-private suspend fun <T> requestEditTextList(
-    initialValue: List<T>?,
-    context: Context,
-    adapter: TextAdapter<T>,
-    title: CharSequence,
-): List<T>? {
-    val recyclerAdapter = EditableTextListAdapter(
-        context,
-        initialValue?.toMutableList() ?: mutableListOf(),
-        adapter
-    )
-
-    val result = requestEditableListOverlay(context, recyclerAdapter, title) {
-        val text = context.requestModelTextInput(
-            initial = "",
-            title = title,
-            hint = title
-        )
-
-        if (text.isNotBlank()) {
-            recyclerAdapter.addElement(text)
-        }
+fun PreferenceScreen.editableTextList(
+    value: KMutableProperty0<List<String>?>,
+    @StringRes title: Int,
+    configure: ClickablePreference.() -> Unit = {},
+) = editableCollection(value, title, configure, { it.size }) { initialValue, label ->
+    val recyclerAdapter = EditableTextListAdapter(context, initialValue.orEmpty().toMutableList())
+    val result = requestEditableListOverlay(context, recyclerAdapter, label) {
+        val text = context.requestModelTextInput(initial = "", title = label, hint = label)
+        if (text.isNotBlank()) recyclerAdapter.addElement(text)
     }
 
-    return when (result) {
+    when (result) {
         EditableListOverlayResult.Cancel -> initialValue
         EditableListOverlayResult.Apply -> recyclerAdapter.values
         EditableListOverlayResult.Reset -> null
+    }
+}
+
+fun PreferenceScreen.editableTextMap(
+    value: KMutableProperty0<Map<String, String>?>,
+    @StringRes title: Int,
+    configure: ClickablePreference.() -> Unit = {},
+) = editableCollection(value, title, configure, { it.size }) { initialValue, label ->
+    val entries = withContext(Dispatchers.Default) {
+        initialValue.orEmpty().toList().toMutableList()
+    }
+    val recyclerAdapter = EditableTextMapAdapter(context, entries)
+    val result = requestEditableListOverlay(context, recyclerAdapter, label) {
+        requestModelInputEntry(context, label)?.let(recyclerAdapter::addElement)
+    }
+
+    when (result) {
+        EditableListOverlayResult.Cancel -> initialValue
+        EditableListOverlayResult.Apply -> recyclerAdapter.values.toMap()
+        EditableListOverlayResult.Reset -> null
+    }
+}
+
+private suspend fun requestModelInputEntry(
+    context: Context,
+    title: CharSequence
+): Pair<String, String>? {
+    return suspendCancellableCoroutine { ctx ->
+        val binding = DialogEditableMapTextFieldBinding
+            .inflate(context.layoutInflater, context.root, false)
+
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setNegativeButton(R.string.cancel) { _, _ -> }
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val k = binding.keyView.text?.toString()?.trim() ?: ""
+                val v = binding.valueView.text?.toString()?.trim() ?: ""
+
+                if (k.isNotEmpty() && v.isNotEmpty()) {
+                    ctx.resume(k to v)
+                }
+            }
+            .setView(binding.root)
+            .create()
+
+        dialog.setOnCancelListener {
+            if (!ctx.isCompleted) {
+                ctx.resume(null)
+            }
+        }
+
+        dialog.show()
     }
 }

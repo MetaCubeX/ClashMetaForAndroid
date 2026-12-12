@@ -2,46 +2,19 @@ package com.github.kr328.clash.common.util
 
 import android.content.Intent
 import android.net.Uri
-import java.util.*
+import java.util.UUID
 
-fun Intent.grantPermissions(read: Boolean = true, write: Boolean = true): Intent {
-    var flags = 0
+fun Intent.grantPermissions(): Intent =
+    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
-    if (read)
-        flags = flags or Intent.FLAG_GRANT_READ_URI_PERMISSION
+val Intent.fileName: String?
+    get() = data?.takeIf { it.scheme == "file" }?.schemeSpecificPart
 
-    if (write)
-        flags = flags or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+val Intent.uuid: UUID?
+    get() = data?.takeIf { it.scheme == "uuid" }?.schemeSpecificPart?.let(UUID::fromString)
 
-    addFlags(flags)
+fun Intent.setUUID(uuid: UUID): Intent =
+    setData(Uri.fromParts("uuid", uuid.toString(), null))
 
-    return this
-}
-
-var Intent.fileName: String?
-    get() {
-        return data?.takeIf { it.scheme == "file" }?.schemeSpecificPart
-    }
-    set(value) {
-        data = Uri.fromParts("file", value, null)
-    }
-
-var Intent.uuid: UUID?
-    get() {
-        return data?.takeIf { it.scheme == "uuid" }?.schemeSpecificPart?.let(UUID::fromString)
-    }
-    set(value) {
-        data = Uri.fromParts("uuid", value.toString(), null)
-    }
-
-fun Intent.setUUID(uuid: UUID): Intent {
-    this.uuid = uuid
-
-    return this
-}
-
-fun Intent.setFileName(fileName: String): Intent {
-    this.fileName = fileName
-
-    return this
-}
+fun Intent.setFileName(fileName: String): Intent =
+    setData(Uri.fromParts("file", fileName, null))

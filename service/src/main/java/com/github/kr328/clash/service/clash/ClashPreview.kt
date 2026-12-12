@@ -5,7 +5,6 @@ import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.StatusProvider
 import com.github.kr328.clash.service.data.ImportedDao
-import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import kotlinx.coroutines.*
@@ -15,7 +14,7 @@ import kotlinx.coroutines.*
  * proxy list can be browsed and health-checked without starting the VPN.
  *
  * Preview loads strip every inbound (see `stripInbounds` in the core), and
- * share [globalLock] with [clashRuntime]: while a runtime is active it owns the
+ * share [globalLock] with [launchClashRuntime]: while a runtime is active it owns the
  * core and preview requests are no-ops.
  */
 object ClashPreview {
@@ -90,16 +89,7 @@ object ClashPreview {
             loadedKey = null
 
             Clash.reset()
-            Clash.setAgeSecretKey(active.ageSecretKey?.takeIf { it.isNotBlank() })
-            Clash.setLandingProxy(landing)
-            Clash.setBypassChina(bypassChina)
-            Clash.load(dir, preview = true).await()
-
-            val remove = SelectionDao().querySelections(active.uuid)
-                .filterNot { Clash.patchSelector(it.proxy, it.selected) }
-                .map { it.proxy }
-
-            SelectionDao().removeSelections(active.uuid, remove)
+            active.loadIntoClash(dir, landing, bypassChina, preview = true)
 
             loadedKey = key
 
