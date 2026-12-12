@@ -9,6 +9,9 @@
             name="clashRunning"
             type="boolean" />
         <variable
+            name="exitIP"
+            type="String" />
+        <variable
             name="forwarded"
             type="String" />
         <variable
@@ -89,6 +92,16 @@
                     app:text="@{clashRunning ? @string/running : @string/stopped}">
                     <requestFocus />
                 </com.github.kr328.clash.design.view.LargeActionCard>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="4dp"
+                    android:text="@{@string/format_exit_ip(exitIP)}"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                    android:textDirection="ltr"
+                    android:visibility="@{clashRunning ? View.VISIBLE : View.GONE}" />
 
                 <com.github.kr328.clash.design.view.LargeActionCard
                     android:layout_width="match_parent"

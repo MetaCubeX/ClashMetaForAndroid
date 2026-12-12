@@ -24,6 +24,10 @@ class ClashManager(private val context: Context) : IClashManager,
         return Clash.queryTunnelState()
     }
 
+    override suspend fun queryExitIP(): String? = withContext(Dispatchers.IO) {
+        Clash.queryExitIP()
+    }
+
     override fun queryTrafficTotal(): Long {
         return Clash.queryTrafficTotal()
     }

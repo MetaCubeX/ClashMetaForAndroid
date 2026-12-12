@@ -23,13 +23,18 @@ import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
 import com.github.kr328.clash.core.bridge.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import com.github.kr328.clash.design.R as DesignR
 
 class MainActivity : BaseActivity<MainDesign>() {
+    private var exitIPJob: Job? = null
+
     override suspend fun main() {
         val design = MainDesign(this)
 
@@ -47,6 +52,7 @@ class MainActivity : BaseActivity<MainDesign>() {
                         Event.ServiceRecreated,
                         Event.ClashStop, Event.ClashStart,
                         Event.ProfileLoaded, Event.ProfileChanged -> design.fetch()
+                        Event.ActivityStop -> exitIPJob?.cancel()
                         else -> Unit
                     }
                 }
@@ -89,7 +95,23 @@ class MainActivity : BaseActivity<MainDesign>() {
     }
 
     private suspend fun MainDesign.fetch() {
+        exitIPJob?.cancel()
         setClashRunning(clashRunning)
+        setExitIP(null)
+        if (clashRunning && activityStarted) {
+            exitIPJob = this@MainActivity.launch {
+                // Startup and profile loading can deliver several events together.
+                delay(350)
+                val ip = try {
+                    withClash { queryExitIP() }
+                } catch (_: android.os.RemoteException) {
+                    null
+                }
+                if (isActive && clashRunning && activityStarted) {
+                    setExitIP(ip.orEmpty())
+                }
+            }
+        }
 
         val state = withClash {
             queryTunnelState()

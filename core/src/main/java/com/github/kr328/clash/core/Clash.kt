@@ -46,6 +46,8 @@ object Clash {
         return Bridge.nativeQueryTrafficNow()
     }
 
+    fun queryExitIP(): String? = Bridge.nativeQueryExitIP().ifEmpty { null }
+
     fun queryTrafficTotal(): Traffic {
         return Bridge.nativeQueryTrafficTotal()
     }

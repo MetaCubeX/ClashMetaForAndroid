@@ -312,4 +312,5 @@
     <string name="landing_sni">SNI</string>
     <string name="landing_sni_default">默认</string>
     <string name="landing_udp">UDP 转发</string>
+    <string name="format_exit_ip">落地 IP：%1$s</string>
 </resources>

@@ -111,6 +111,7 @@ func skipGroupHealthCheck(cfg *config.Config) {
 // Load applies the profile at path to the core. A preview accepts no
 // connections and only tests latency on request.
 func Load(path string, preview bool) error {
+	exitReady.Store(false)
 	rawCfg, err := UnmarshalAndPatch(path)
 	if err != nil {
 		log.Errorln("Load %s: %s", path, err.Error())
@@ -146,6 +147,7 @@ func Load(path string, preview bool) error {
 	hub.ApplyConfig(cfg)
 
 	selectLandingInGlobal()
+	exitReady.Store(!preview)
 
 	app.ApplySubtitlePattern(rawCfg.ClashForAndroid.UiSubtitlePattern)
 
@@ -155,6 +157,7 @@ func Load(path string, preview bool) error {
 }
 
 func LoadDefault() {
+	exitReady.Store(false)
 	cfg, err := config.Parse([]byte{})
 	if err != nil {
 		panic(err.Error())

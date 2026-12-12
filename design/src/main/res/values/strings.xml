@@ -403,4 +403,5 @@
     <string name="landing_sni">SNI</string>
     <string name="landing_sni_default">Default</string>
     <string name="landing_udp">UDP Relay</string>
+    <string name="format_exit_ip">Exit IP: %1$s</string>
 </resources>

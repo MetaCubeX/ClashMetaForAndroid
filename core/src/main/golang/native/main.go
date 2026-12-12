@@ -44,6 +44,11 @@ func reset() {
 	debug.FreeOSMemory()
 }
 
+//export queryExitIP
+func queryExitIP() *C.char {
+	return C.CString(config.ExitIP())
+}
+
 //export forceGc
 func forceGc() {
 	go func() {

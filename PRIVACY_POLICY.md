@@ -19,6 +19,8 @@ Link to privacy policy of third party service providers used by the app
 *   [Google Play Services](https://www.google.com/policies/privacy/)
 *   [AppCenter](https://docs.microsoft.com/en-us/appcenter/gdpr/)
 
+While connected, the home screen requests the public exit IP from [ipify](https://www.ipify.org/) over HTTPS. The service sees the IP address used to reach it, which can be your network’s own public IP in direct mode or when routing rules select a direct connection. The app does not persist the result.
+
 **Log Data**
 
 We want to inform you that whenever you use our app, in a case of an error in the app we collect data and information (through third party products) on your phone called Log Data. This Log Data may include information such as your device Internet Protocol (“IP”) address, device name, operating system version, the configuration of the app when utilizing our App, the time and date of your use of the app, and other statistics.
