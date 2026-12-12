@@ -2,14 +2,18 @@ package com.github.kr328.clash.design
 
 import android.content.Context
 import android.view.View
+import android.widget.LinearLayout
+import com.github.kr328.clash.common.compat.getDrawableCompat
 import com.github.kr328.clash.design.databinding.DesignSettingsCommonBinding
+import com.github.kr328.clash.design.databinding.PreferenceClickableBinding
+import com.github.kr328.clash.design.databinding.PreferenceLandingProxyBinding
 import com.github.kr328.clash.design.dialog.requestModelTextInput
 import com.github.kr328.clash.design.preference.*
-import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.design.util.applyFrom
 import com.github.kr328.clash.design.util.bindAppBarElevation
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.root
+import com.github.kr328.clash.service.model.LandingProxyEntry
 import com.github.kr328.clash.service.model.LandingProxyType
 import com.github.kr328.clash.service.store.ServiceStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -23,8 +27,10 @@ class LandingProxySettingsDesign(
     context: Context,
     private val srvStore: ServiceStore,
 ) : Design<LandingProxySettingsDesign.Request>(context) {
-    enum class Request {
-        PickFrontGroup
+    sealed class Request {
+        object PickFrontGroup : Request()
+        object Add : Request()
+        data class Edit(val id: String) : Request()
     }
 
     private val binding = DesignSettingsCommonBinding
@@ -34,6 +40,19 @@ class LandingProxySettingsDesign(
         get() = binding.root
 
     private lateinit var frontGroup: ClickablePreference
+
+    private val proxyList = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    /** Re-read the saved landing proxies and the one in use. */
+    suspend fun reload() {
+        val (entries, active) = withContext(Dispatchers.IO) {
+            srvStore.landingProxies to srvStore.landingActive
+        }
+
+        render(entries, active?.takeIf { id -> entries.any { it.id == id } })
+    }
 
     /**
      * Let the user pick the front group from [groups] (may be empty when the
@@ -99,6 +118,87 @@ class LandingProxySettingsDesign(
         }
     }
 
+    private fun select(id: String?) {
+        launch(Dispatchers.Main) {
+            withContext(Dispatchers.IO) {
+                srvStore.landingActive = id
+            }
+
+            reload()
+        }
+    }
+
+    private fun render(entries: List<LandingProxyEntry>, active: String?) {
+        proxyList.removeAllViews()
+
+        addProxyRow(
+            title = context.getString(R.string.landing_proxy_off),
+            summary = null,
+            checked = active == null,
+            onEdit = null,
+        ) {
+            select(null)
+        }
+
+        entries.forEach { entry ->
+            addProxyRow(
+                title = entry.displayName,
+                summary = summaryOf(entry),
+                checked = entry.id == active,
+                onEdit = { requests.trySend(Request.Edit(entry.id)) },
+            ) {
+                select(entry.id)
+            }
+        }
+
+        val add = PreferenceClickableBinding.inflate(context.layoutInflater, proxyList, false)
+
+        add.iconView.background = context.getDrawableCompat(R.drawable.ic_baseline_add)
+        add.titleView.text = context.getString(R.string.landing_proxy_add)
+        add.summaryView.visibility = View.GONE
+        add.root.setOnClickListener {
+            requests.trySend(Request.Add)
+        }
+
+        proxyList.addView(add.root)
+    }
+
+    private fun addProxyRow(
+        title: CharSequence,
+        summary: CharSequence?,
+        checked: Boolean,
+        onEdit: (() -> Unit)?,
+        onClick: () -> Unit,
+    ) {
+        val row = PreferenceLandingProxyBinding.inflate(context.layoutInflater, proxyList, false)
+
+        row.radioView.isChecked = checked
+        row.titleView.text = title
+        row.summaryView.text = summary
+        row.summaryView.visibility = if (summary == null) View.GONE else View.VISIBLE
+        row.root.setOnClickListener { onClick() }
+
+        if (onEdit == null) {
+            row.editView.visibility = View.GONE
+        } else {
+            row.editView.setOnClickListener { onEdit() }
+        }
+
+        proxyList.addView(row.root)
+    }
+
+    private fun summaryOf(entry: LandingProxyEntry): String {
+        val type = context.getString(
+            when (entry.type) {
+                LandingProxyType.Http -> R.string.landing_type_http
+                LandingProxyType.Https -> R.string.landing_type_https
+                LandingProxyType.Socks5 -> R.string.landing_type_socks5
+            }
+        )
+
+        return if (entry.name.isBlank()) type else "$type · ${entry.server.trim()}:${entry.port}"
+    }
+
     init {
         binding.surface = surface
 
@@ -106,60 +206,7 @@ class LandingProxySettingsDesign(
 
         binding.scrollRoot.bindAppBarElevation(binding.activityBarLayout)
 
-        val text = object : NullableTextAdapter<String> {
-            override fun from(value: String): String = value
-            override fun to(text: String?): String = text?.trim() ?: ""
-        }
-
-        val port = object : NullableTextAdapter<Int> {
-            override fun from(value: Int): String = if (value > 0) value.toString() else ""
-            override fun to(text: String?): Int =
-                text?.trim()?.toIntOrNull()?.takeIf { it in 1..65535 } ?: 0
-        }
-
-        val password = object : NullableTextAdapter<String> {
-            override fun from(value: String): String = if (value.isEmpty()) "" else PASSWORD_MASK
-            override fun to(text: String?): String = when (text) {
-                null -> ""
-                PASSWORD_MASK -> srvStore.landingPassword // unchanged
-                else -> text
-            }
-        }
-
         val screen = preferenceScreen(context) {
-            val httpsOnly = mutableListOf<Preference>()
-            val socks5Only = mutableListOf<Preference>()
-
-            fun applyType(type: LandingProxyType) {
-                httpsOnly.forEach {
-                    it.view.visibility =
-                        if (type == LandingProxyType.Https) View.VISIBLE else View.GONE
-                }
-                socks5Only.forEach {
-                    it.view.visibility =
-                        if (type == LandingProxyType.Socks5) View.VISIBLE else View.GONE
-                }
-            }
-
-            switch(
-                value = srvStore::landingEnabled,
-                icon = R.drawable.ic_baseline_vpn_lock,
-                title = R.string.landing_proxy_enable,
-            ) {
-                listener = OnChangedListener {
-                    launch(Dispatchers.Main) {
-                        val incomplete = withContext(Dispatchers.IO) {
-                            srvStore.landingEnabled &&
-                                    (srvStore.landingServer.isBlank() || srvStore.landingPort <= 0)
-                        }
-
-                        if (incomplete) {
-                            showToast(R.string.landing_proxy_incomplete, ToastDuration.Long)
-                        }
-                    }
-                }
-            }
-
             frontGroup = clickable(
                 title = R.string.landing_front_group,
             ) {
@@ -168,88 +215,20 @@ class LandingProxySettingsDesign(
                 }
             }
 
-            category(R.string.landing_server_category)
+            category(R.string.landing_proxy_list)
 
-            selectableList(
-                value = srvStore::landingType,
-                values = LandingProxyType.values(),
-                valuesText = arrayOf(
-                    R.string.landing_type_http,
-                    R.string.landing_type_https,
-                    R.string.landing_type_socks5,
-                ),
-                title = R.string.landing_type,
-            ) {
-                listener = OnChangedListener {
-                    launch(Dispatchers.Main) {
-                        applyType(withContext(Dispatchers.IO) { srvStore.landingType })
-                    }
-                }
-            }
-
-            editableText(
-                value = srvStore::landingServer,
-                adapter = text,
-                title = R.string.landing_server,
-                empty = R.string.landing_not_set,
-            )
-
-            editableText(
-                value = srvStore::landingPort,
-                adapter = port,
-                title = R.string.landing_port,
-                empty = R.string.landing_not_set,
-            )
-
-            editableText(
-                value = srvStore::landingUsername,
-                adapter = text,
-                title = R.string.landing_username,
-                empty = R.string.landing_auth_none,
-            )
-
-            editableText(
-                value = srvStore::landingPassword,
-                adapter = password,
-                title = R.string.landing_password,
-                empty = R.string.landing_auth_none,
-            )
-
-            switch(
-                value = srvStore::landingSkipCertVerify,
-                title = R.string.landing_skip_cert_verify,
-                summary = R.string.landing_skip_cert_verify_summary,
-                configure = httpsOnly::add,
-            )
-
-            editableText(
-                value = srvStore::landingSni,
-                adapter = text,
-                title = R.string.landing_sni,
-                empty = R.string.landing_sni_default,
-                configure = httpsOnly::add,
-            )
-
-            switch(
-                value = srvStore::landingUdp,
-                title = R.string.landing_udp,
-                configure = socks5Only::add,
-            )
+            addElement(object : Preference {
+                override val view: View
+                    get() = proxyList
+            })
 
             launch(Dispatchers.Main) {
-                val (type, group) = withContext(Dispatchers.IO) {
-                    srvStore.landingType to srvStore.landingFrontGroup
-                }
+                val group = withContext(Dispatchers.IO) { srvStore.landingFrontGroup }
 
-                applyType(type)
                 updateFrontGroupSummary(group)
             }
         }
 
         binding.content.addView(screen.root)
-    }
-
-    companion object {
-        private const val PASSWORD_MASK = "••••••••"
     }
 }

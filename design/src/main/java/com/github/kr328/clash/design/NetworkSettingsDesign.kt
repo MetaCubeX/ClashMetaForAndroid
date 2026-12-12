@@ -66,6 +66,12 @@ class NetworkSettingsDesign(
                 configure = vpnDependencies::add,
             )
 
+            val bypassChina = switch(
+                value = srvStore::bypassChinaNetwork,
+                title = R.string.bypass_china_network,
+                summary = R.string.bypass_china_network_summary,
+            )
+
             switch(
                 value = srvStore::dnsHijacking,
                 title = R.string.dns_hijacking,
@@ -163,6 +169,7 @@ class NetworkSettingsDesign(
 
             if (running) {
                 vpn.enabled = false
+                bypassChina.enabled = false
 
                 vpnDependencies.forEach {
                     it.enabled = false

@@ -17,6 +17,7 @@ import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.design.MainDesign
 import com.github.kr328.clash.design.ui.ToastDuration
+import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.stopClashService
 import com.github.kr328.clash.util.withClash
@@ -85,7 +86,7 @@ class MainActivity : BaseActivity<MainDesign>() {
                             design.showAbout(queryAppVersionName())
                     }
                 }
-                if (clashRunning) {
+                if (clashRunning && activityStarted) {
                     ticker.onReceive {
                         design.fetchTraffic()
                     }
@@ -112,6 +113,10 @@ class MainActivity : BaseActivity<MainDesign>() {
                 }
             }
         }
+
+        setLandingActive(withContext(Dispatchers.IO) {
+            ServiceStore(this@MainActivity).landingProxyJson() != null
+        })
 
         val state = withClash {
             queryTunnelState()

@@ -1,6 +1,11 @@
 package com.github.kr328.clash.service
 
 import android.content.Context
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.bridge.ClashException
+import com.github.kr328.clash.core.model.Rule
+import com.github.kr328.clash.core.model.RuleList
+import com.github.kr328.clash.core.model.RuleMatch
 import com.github.kr328.clash.service.data.Database
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.data.Pending
@@ -9,15 +14,18 @@ import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.remote.IFetchObserver
 import com.github.kr328.clash.service.remote.IProfileManager
 import com.github.kr328.clash.service.store.ServiceStore
-import com.github.kr328.clash.service.util.directoryLastModified
 import com.github.kr328.clash.service.util.generateProfileUUID
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.pendingDir
+import com.github.kr328.clash.service.util.profileLastModified
 import com.github.kr328.clash.service.util.sendProfileChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.FileNotFoundException
 import java.util.*
 
@@ -175,6 +183,57 @@ class ProfileManager(private val context: Context) : IProfileManager,
         ProfileProcessor.active(context, profile.uuid)
     }
 
+    override suspend fun queryRules(
+        uuid: UUID,
+        scope: Rule.Scope,
+        name: String,
+        effective: Boolean,
+    ): RuleList? {
+        val imported = ImportedDao().queryByUUID(uuid)
+            ?: throw ClashException("profile $uuid not found")
+        val dir = context.importedDir.resolve(uuid.toString())
+        val secretKey = imported.ageSecretKey?.takeIf { it.isNotBlank() }
+
+        return withContext(Dispatchers.IO) {
+            Clash.queryRules(dir, secretKey, ruleSettings(effective), scope, name)?.let(::RuleList)
+        }
+    }
+
+    override suspend fun matchRules(
+        uuid: UUID,
+        scope: Rule.Scope,
+        name: String,
+        effective: Boolean,
+        target: String,
+    ): RuleMatch? {
+        val imported = ImportedDao().queryByUUID(uuid)
+            ?: throw ClashException("profile $uuid not found")
+        val dir = context.importedDir.resolve(uuid.toString())
+        val secretKey = imported.ageSecretKey?.takeIf { it.isNotBlank() }
+
+        return withContext(Dispatchers.IO) {
+            Clash.matchRules(dir, secretKey, ruleSettings(effective), scope, name, target)
+        }
+    }
+
+    /** The settings loading applies to rules, as RuleSettings of native/config. */
+    private fun ruleSettings(effective: Boolean): String? {
+        if (!effective)
+            return null
+
+        val landing = store.landingProxyJson()
+        val bypassChina = store.bypassChinaNetwork
+
+        if (landing == null && !bypassChina)
+            return null
+
+        return buildJsonObject {
+            if (landing != null)
+                put("landing", Json.parseToJsonElement(landing))
+            put("bypassChina", bypassChina)
+        }.toString()
+    }
+
     private suspend fun resolveProfile(uuid: UUID): Profile? {
         val imported = ImportedDao().queryByUUID(uuid)
         val pending = PendingDao().queryByUUID(uuid)
@@ -208,8 +267,8 @@ class ProfileManager(private val context: Context) : IProfileManager,
     }
 
     private fun resolveUpdatedAt(uuid: UUID): Long {
-        return context.pendingDir.resolve(uuid.toString()).directoryLastModified
-            ?: context.importedDir.resolve(uuid.toString()).directoryLastModified
+        return context.pendingDir.resolve(uuid.toString()).profileLastModified
+            ?: context.importedDir.resolve(uuid.toString()).profileLastModified
             ?: -1
     }
 

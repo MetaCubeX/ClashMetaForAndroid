@@ -6,6 +6,7 @@ import com.github.kr328.clash.core.util.parseInetSocketAddress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -23,6 +24,22 @@ object Clash {
         ignoreUnknownKeys = true
         encodeDefaults = false
     }
+
+    @Serializable
+    private class RulesResponse(
+        val rules: List<Rule>? = null,
+        val missing: Boolean = false,
+        val error: String? = null,
+    )
+
+    @Serializable
+    private class MatchResponse(
+        val index: Int = -1,
+        val target: String = "",
+        val incomplete: Boolean = false,
+        val invalid: Boolean = false,
+        val error: String? = null,
+    )
 
     fun reset() {
         Bridge.nativeReset()
@@ -138,6 +155,7 @@ object Clash {
     fun fetchAndValid(
         path: File,
         url: String,
+        secretKey: String?,
         force: Boolean,
         reportStatus: (FetchStatus) -> Unit
     ): CompletableDeferred<Unit> {
@@ -162,6 +180,7 @@ object Clash {
                 },
                 path.absolutePath,
                 url,
+                secretKey,
                 force
             )
         }
@@ -186,6 +205,70 @@ object Clash {
      */
     fun setLandingProxy(json: String?) {
         Bridge.nativeSetLandingProxy(json)?.let { throw ClashException(it) }
+    }
+
+    /**
+     * Route China traffic (geosite:cn, geoip:cn) directly in subsequent [load] calls.
+     */
+    fun setBypassChina(enabled: Boolean) {
+        Bridge.nativeSetBypassChina(enabled)
+    }
+
+    /**
+     * List rules of the profile at [path] as the profile defines them, without
+     * loading it into the core.
+     *
+     * @return null when the content of a [Rule.Scope.RuleProvider] has not been
+     *         downloaded yet.
+     */
+    /**
+     * Rules of the profile at [path], with [settings] (see RuleSettings in
+     * native/config) applied when given.
+     *
+     * @return null when the rule provider has not been downloaded yet.
+     */
+    fun queryRules(
+        path: File,
+        secretKey: String?,
+        settings: String?,
+        scope: Rule.Scope,
+        name: String,
+    ): List<Rule>? {
+        val response = Json.Default.decodeFromString(
+            RulesResponse.serializer(),
+            Bridge.nativeQueryRules(path.absolutePath, secretKey, settings, scope.ordinal, name)
+        )
+
+        response.error?.let { throw ClashException(it) }
+
+        return if (response.missing) null else response.rules.orEmpty()
+    }
+
+    /**
+     * The rule a connection to [target] would match, among the rules
+     * [queryRules] returns for the same arguments.
+     *
+     * @return null when [target] is neither a domain nor an IP.
+     */
+    fun matchRules(
+        path: File,
+        secretKey: String?,
+        settings: String?,
+        scope: Rule.Scope,
+        name: String,
+        target: String,
+    ): RuleMatch? {
+        val response = Json.Default.decodeFromString(
+            MatchResponse.serializer(),
+            Bridge.nativeMatchRules(path.absolutePath, secretKey, settings, scope.ordinal, name, target)
+        )
+
+        response.error?.let { throw ClashException(it) }
+
+        if (response.invalid)
+            return null
+
+        return RuleMatch(response.index, response.target, response.incomplete)
     }
 
     fun queryProviders(): List<Provider> {

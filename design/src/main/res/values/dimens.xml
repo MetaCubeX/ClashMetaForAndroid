@@ -44,6 +44,9 @@
     <dimen name="item_text_margin">5dp</dimen>
     <dimen name="item_midden_margin">10dp</dimen>
 
+    <!-- Rule Item -->
+    <dimen name="rule_target_max_width">140dp</dimen>
+
     <!-- Large Card -->
     <dimen name="large_action_card_radius">8dp</dimen>
     <dimen name="large_action_card_elevation">5dp</dimen>

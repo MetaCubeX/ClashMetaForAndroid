@@ -62,6 +62,8 @@ class ProfilesActivity : BaseActivity<ProfilesDesign>() {
                             withProfile { delete(it.profile.uuid) }
                         is ProfilesDesign.Request.Edit ->
                             startActivity(PropertiesActivity::class.intent.setUUID(it.profile.uuid))
+                        is ProfilesDesign.Request.Rules ->
+                            startActivity(RulesActivity::class.intent.setUUID(it.profile.uuid))
                         is ProfilesDesign.Request.Active -> {
                             withProfile {
                                 if (it.profile.imported)

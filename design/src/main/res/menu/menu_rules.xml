@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/test_match"
+        android:title="@string/test_match" />
+    <item
+        android:id="@+id/effective_rules"
+        android:checkable="true"
+        android:title="@string/effective_rules" />
+</menu>

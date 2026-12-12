@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <data>
+        <variable
+            name="index"
+            type="String" />
+        <variable
+            name="title"
+            type="String" />
+        <variable
+            name="subtitle"
+            type="String" />
+        <variable
+            name="target"
+            type="String" />
+        <variable
+            name="openable"
+            type="boolean" />
+
+        <import type="android.view.View" />
+        <import type="android.text.TextUtils" />
+    </data>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_rule_item"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/item_min_height"
+        android:orientation="horizontal"
+        android:paddingVertical="@dimen/item_midden_margin"
+        android:paddingEnd="@dimen/item_tailing_margin">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/item_header_margin"
+            android:layout_marginEnd="@dimen/item_midden_margin"
+            android:gravity="end"
+            android:minWidth="@dimen/item_header_component_size"
+            android:text="@{index}"
+            android:textAppearance="@style/TextAppearance.MaterialComponents.Caption" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@{title}"
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/item_text_margin"
+                android:text="@{subtitle}"
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:visibility="@{TextUtils.isEmpty(subtitle) ? View.GONE : View.VISIBLE}" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/item_midden_margin"
+            android:ellipsize="end"
+            android:gravity="end"
+            android:maxWidth="@dimen/rule_target_max_width"
+            android:maxLines="2"
+            android:text="@{target}"
+            android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+            android:textColor="?attr/colorControlActivated"
+            android:visibility="@{TextUtils.isEmpty(target) ? View.GONE : View.VISIBLE}" />
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/item_text_margin"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_baseline_chevron_right"
+            android:visibility="@{openable ? View.VISIBLE : View.GONE}" />
+    </LinearLayout>
+</layout>

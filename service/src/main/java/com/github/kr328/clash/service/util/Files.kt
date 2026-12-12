@@ -12,7 +12,15 @@ val Context.pendingDir: File
 val Context.processingDir: File
     get() = filesDir.resolve("processing")
 
-val File.directoryLastModified: Long?
+/**
+ * When the profile in this directory was last written. Applying or updating a
+ * profile rewrites its config.yaml, so unlike walking the whole directory,
+ * this does not depend on the number of provider files.
+ */
+val File.profileLastModified: Long?
     get() {
-        return walk().map { it.lastModified() }.maxOrNull()
+        if (!exists())
+            return null
+
+        return resolve("config.yaml").lastModified().takeIf { it > 0 } ?: lastModified()
     }

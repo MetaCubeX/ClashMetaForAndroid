@@ -6,7 +6,9 @@ import com.github.kr328.clash.common.store.asStoreProvider
 import com.github.kr328.clash.service.PreferenceProvider
 import com.github.kr328.clash.service.model.AccessControlMode
 import com.github.kr328.clash.service.model.LandingProxy
+import com.github.kr328.clash.service.model.LandingProxyEntry
 import com.github.kr328.clash.service.model.LandingProxyType
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.util.*
 
@@ -26,6 +28,11 @@ class ServiceStore(context: Context) {
     var bypassPrivateNetwork: Boolean by store.boolean(
         key = "bypass_private_network",
         defaultValue = true
+    )
+
+    var bypassChinaNetwork: Boolean by store.boolean(
+        key = "bypass_china_network",
+        defaultValue = false
     )
 
     var accessControlMode: AccessControlMode by store.enum(
@@ -74,78 +81,114 @@ class ServiceStore(context: Context) {
         defaultValue = false
     )
 
-    var landingEnabled by store.boolean(
-        key = "landing_enabled",
-        defaultValue = false
-    )
-
-    var landingType: LandingProxyType by store.enum(
-        key = "landing_type",
-        defaultValue = LandingProxyType.Socks5,
-        values = LandingProxyType.values()
-    )
-
-    var landingServer by store.string(
-        key = "landing_server",
-        defaultValue = ""
-    )
-
-    var landingPort by store.int(
-        key = "landing_port",
-        defaultValue = 0
-    )
-
-    var landingUsername by store.string(
-        key = "landing_username",
-        defaultValue = ""
-    )
-
-    var landingPassword by store.string(
-        key = "landing_password",
-        defaultValue = ""
-    )
-
     var landingFrontGroup by store.string(
         key = "landing_front_group",
         defaultValue = ""
     )
 
-    var landingSkipCertVerify by store.boolean(
-        key = "landing_skip_cert_verify",
-        defaultValue = false
-    )
-
-    var landingSni by store.string(
-        key = "landing_sni",
+    private var landingProxiesRaw by store.string(
+        key = "landing_proxies",
         defaultValue = ""
     )
 
-    var landingUdp by store.boolean(
-        key = "landing_udp",
-        defaultValue = true
+    private var landingActiveRaw by store.string(
+        key = "landing_active",
+        defaultValue = ""
     )
 
+    private var landingMigrated by store.boolean(
+        key = "landing_migrated",
+        defaultValue = false
+    )
+
+    /** Saved landing proxies, in display order. */
+    var landingProxies: List<LandingProxyEntry>
+        get() {
+            migrateLanding()
+
+            val raw = landingProxiesRaw
+            if (raw.isBlank())
+                return emptyList()
+
+            return try {
+                json.decodeFromString(entriesSerializer, raw)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+        set(value) {
+            landingMigrated = true
+            landingProxiesRaw = json.encodeToString(entriesSerializer, value)
+        }
+
+    /** Id of the landing proxy in use, or null when none is. */
+    var landingActive: String?
+        get() {
+            migrateLanding()
+
+            return landingActiveRaw.ifBlank { null }
+        }
+        set(value) {
+            landingMigrated = true
+            landingActiveRaw = value.orEmpty()
+        }
+
     /**
-     * The landing proxy as JSON for [com.github.kr328.clash.core.Clash.setLandingProxy],
-     * or null when disabled.
+     * The landing proxy in use as JSON for [com.github.kr328.clash.core.Clash.setLandingProxy],
+     * or null when none is.
      */
     fun landingProxyJson(): String? {
-        if (!landingEnabled)
-            return null
+        val id = landingActive ?: return null
+        val entry = landingProxies.find { it.id == id }?.takeIf { it.isComplete } ?: return null
 
-        return Json.encodeToString(
+        return json.encodeToString(
             LandingProxy.serializer(),
-            LandingProxy(
-                type = landingType.wireName,
-                server = landingServer.trim(),
-                port = landingPort,
-                username = landingUsername,
-                password = landingPassword,
-                frontGroup = landingFrontGroup,
-                skipCertVerify = landingSkipCertVerify,
-                sni = landingSni.trim(),
-                udp = landingUdp,
-            )
+            entry.toLandingProxy(landingFrontGroup)
         )
+    }
+
+    /** Convert the single landing proxy of older versions into a saved entry. */
+    private fun migrateLanding() {
+        if (landingMigrated)
+            return
+
+        val legacy = store
+
+        val server by legacy.string("landing_server", "")
+
+        if (server.isNotBlank()) {
+            val enabled by legacy.boolean("landing_enabled", false)
+            val type by legacy.enum("landing_type", LandingProxyType.Socks5, LandingProxyType.values())
+            val port by legacy.int("landing_port", 0)
+            val username by legacy.string("landing_username", "")
+            val password by legacy.string("landing_password", "")
+            val skipCertVerify by legacy.boolean("landing_skip_cert_verify", false)
+            val sni by legacy.string("landing_sni", "")
+            val udp by legacy.boolean("landing_udp", true)
+
+            val entry = LandingProxyEntry(
+                id = UUID.randomUUID().toString(),
+                type = type,
+                server = server.trim(),
+                port = port,
+                username = username,
+                password = password,
+                skipCertVerify = skipCertVerify,
+                sni = sni,
+                udp = udp,
+            )
+
+            landingProxiesRaw = json.encodeToString(entriesSerializer, listOf(entry))
+
+            if (enabled)
+                landingActiveRaw = entry.id
+        }
+
+        landingMigrated = true
+    }
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        private val entriesSerializer = ListSerializer(LandingProxyEntry.serializer())
     }
 }

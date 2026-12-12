@@ -128,6 +128,11 @@
             android:exported="false"
             android:label="@string/profile" />
         <activity
+            android:name=".RulesActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/rules" />
+        <activity
             android:name=".ProxyActivity"
             android:configChanges="uiMode"
             android:exported="false"
@@ -174,6 +179,11 @@
             android:label="@string/meta_features" />
         <activity
             android:name=".LandingProxySettingsActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/landing_proxy" />
+        <activity
+            android:name=".LandingProxyEditActivity"
             android:configChanges="uiMode"
             android:exported="false"
             android:label="@string/landing_proxy" />

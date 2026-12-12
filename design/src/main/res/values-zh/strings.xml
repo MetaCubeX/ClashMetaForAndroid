@@ -10,6 +10,8 @@
     <string name="behavior">行为</string>
     <string name="bypass_private_network">绕过私有网络</string>
     <string name="bypass_private_network_summary">绕过私有网络地址</string>
+    <string name="bypass_china_network">绕过中国大陆网络</string>
+    <string name="bypass_china_network_summary">中国大陆域名和 IP 直连</string>
     <string name="cancel">取消</string>
     <string name="clash_logcat">Clash 日志捕捉工具</string>
     <string name="create_profile">创建配置</string>
@@ -295,7 +297,10 @@
     <string name="always_on_vpn_summary_off">未开启</string>
 
     <string name="landing_proxy">落地代理</string>
-    <string name="landing_proxy_enable">启用落地代理</string>
+    <string name="landing_proxy_list">代理列表</string>
+    <string name="landing_proxy_off">不使用</string>
+    <string name="landing_proxy_add">添加落地代理</string>
+    <string name="landing_proxy_delete_confirm">删除此落地代理？</string>
     <string name="landing_proxy_incomplete">请填写服务器和端口</string>
     <string name="landing_server_category">服务器</string>
     <string name="landing_type">协议</string>
@@ -316,5 +321,16 @@
     <string name="landing_sni">SNI</string>
     <string name="landing_sni_default">默认</string>
     <string name="landing_udp">UDP 转发</string>
+
+    <string name="rules">规则</string>
+    <string name="no_rules">没有规则</string>
+    <string name="rule_set_not_downloaded">规则集尚未下载，请更新配置后重试</string>
+    <string name="test_match">测试匹配</string>
+    <string name="effective_rules">显示实际生效规则</string>
+    <string name="domain_or_ip">域名或 IP</string>
+    <string name="no_rule_matched">没有匹配的规则</string>
+    <string name="match_result">策略：%1$s\n规则：%2$s</string>
+    <string name="match_incomplete">部分规则集未下载或缺少地理数据库，结果可能不准确</string>
+    <string name="invalid_match_target">请输入域名或 IP</string>
     <string name="format_exit_ip">落地 IP：%1$s</string>
 </resources>

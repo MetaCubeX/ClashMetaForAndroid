@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	P "path"
 	"runtime"
@@ -9,6 +10,7 @@ import (
 	"cfa/native/app"
 
 	"github.com/metacubex/mihomo/common/yaml"
+	"github.com/metacubex/mihomo/component/age"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/hub"
@@ -30,12 +32,19 @@ func logDns(cfg *config.RawConfig) {
 	}
 }
 
-func UnmarshalAndPatch(profilePath string) (*config.RawConfig, error) {
+// UnmarshalAndPatch reads the profile at profilePath. An encrypted profile is
+// decrypted with secretKeys in addition to the global ones.
+func UnmarshalAndPatch(profilePath string, secretKeys ...string) (*config.RawConfig, error) {
 	configPath := P.Join(profilePath, "config.yaml")
 
 	configData, err := os.ReadFile(configPath)
 	if err != nil {
 		return nil, err
+	}
+
+	configData, err = age.DecryptBytes(configData, secretKeys...)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt config error: %w", err)
 	}
 
 	rawConfig, err := config.UnmarshalRawConfig(configData)
@@ -119,11 +128,13 @@ func Load(path string, preview bool) error {
 		return err
 	}
 
-	if err := patchLanding(rawCfg, path); err != nil {
+	if err := patchLanding(rawCfg, currentLanding()); err != nil {
 		log.Errorln("Load %s: %s", path, err.Error())
 
 		return err
 	}
+
+	patchBypassChina(rawCfg, bypassChina.Load())
 
 	if preview {
 		stripInbounds(rawCfg)

@@ -69,12 +69,14 @@ object ClashPreview {
                 ?: return "No profile selected"
             val dir = context.importedDir.resolve(active.uuid.toString())
             val landing = store.landingProxyJson()
+            val bypassChina = store.bypassChinaNetwork
 
             val key = listOf(
                 uuid.toString(),
                 dir.resolve("config.yaml").lastModified().toString(),
                 active.ageSecretKey.orEmpty(),
                 landing.orEmpty(),
+                bypassChina.toString(),
                 Clash.queryOverride(Clash.OverrideSlot.Persist).toString(),
                 Clash.queryOverride(Clash.OverrideSlot.Session).toString(),
             ).joinToString("\u0000")
@@ -90,6 +92,7 @@ object ClashPreview {
             Clash.reset()
             Clash.setAgeSecretKey(active.ageSecretKey?.takeIf { it.isNotBlank() })
             Clash.setLandingProxy(landing)
+            Clash.setBypassChina(bypassChina)
             Clash.load(dir, preview = true).await()
 
             val remove = SelectionDao().querySelections(active.uuid)

@@ -241,8 +241,8 @@ func retargetRule(line, front string) string {
 	}
 }
 
-func patchLanding(cfg *config.RawConfig, _ string) error {
-	l := currentLanding()
+// patchLanding chains l behind its front group. A nil l changes nothing.
+func patchLanding(cfg *config.RawConfig, l *LandingProxy) error {
 	if l == nil {
 		return nil
 	}

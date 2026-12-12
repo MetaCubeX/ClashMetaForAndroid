@@ -24,18 +24,18 @@ type ageKeyPair struct {
 }
 
 //export fetchAndValid
-func fetchAndValid(callback unsafe.Pointer, path, url C.c_string, force C.int) {
-	go func(path, url string, callback unsafe.Pointer) {
+func fetchAndValid(callback unsafe.Pointer, path, url, secretKey C.c_string, force C.int) {
+	go func(path, url, secretKey string, callback unsafe.Pointer) {
 		cb := &remoteValidCallback{callback: callback}
 
-		err := config.FetchAndValid(path, url, force != 0, cb.reportStatus)
+		err := config.FetchAndValid(path, url, secretKey, force != 0, cb.reportStatus)
 
 		C.fetch_complete(callback, marshalString(err))
 
 		C.release_object(callback)
 
 		runtime.GC()
-	}(C.GoString(path), C.GoString(url), callback)
+	}(C.GoString(path), C.GoString(url), C.GoString(secretKey), callback)
 }
 
 //export load
@@ -56,6 +56,11 @@ func setLandingProxy(content C.c_string) *C.char {
 	}
 
 	return marshalString(config.SetLandingProxy(C.GoString(content)))
+}
+
+//export setBypassChina
+func setBypassChina(enabled C.int) {
+	config.SetBypassChina(enabled != 0)
 }
 
 //export readOverride

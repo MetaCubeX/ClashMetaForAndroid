@@ -59,6 +59,8 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 Clash.setLandingProxy(store.landingProxyJson())
 
+                Clash.setBypassChina(store.bypassChinaNetwork)
+
                 Clash.load(service.importedDir.resolve(active.uuid.toString())).await()
 
                 val remove = SelectionDao().querySelections(active.uuid)

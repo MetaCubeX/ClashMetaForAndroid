@@ -139,6 +139,8 @@
     <string name="vpn_service_options">VpnService Options</string>
     <string name="bypass_private_network">Bypass Private Network</string>
     <string name="bypass_private_network_summary">Bypass private network addresses</string>
+    <string name="bypass_china_network">Bypass China Network</string>
+    <string name="bypass_china_network_summary">Connect directly to mainland China domains and IPs</string>
     <string name="dns_hijacking">DNS Hijacking</string>
     <string name="dns_hijacking_summary">Handle all dns packet</string>
     <string name="block_loopback">Block Loopback</string>
@@ -386,7 +388,10 @@
     <string name="always_on_vpn_summary_off">Off</string>
 
     <string name="landing_proxy">Landing Proxy</string>
-    <string name="landing_proxy_enable">Enable Landing Proxy</string>
+    <string name="landing_proxy_list">Proxies</string>
+    <string name="landing_proxy_off">Don\'t Use</string>
+    <string name="landing_proxy_add">Add Landing Proxy</string>
+    <string name="landing_proxy_delete_confirm">Delete this landing proxy?</string>
     <string name="landing_proxy_incomplete">Enter the server and port</string>
     <string name="landing_server_category">Server</string>
     <string name="landing_type">Protocol</string>
@@ -407,5 +412,16 @@
     <string name="landing_sni">SNI</string>
     <string name="landing_sni_default">Default</string>
     <string name="landing_udp">UDP Relay</string>
+
+    <string name="rules">Rules</string>
+    <string name="no_rules">No rules</string>
+    <string name="rule_set_not_downloaded">Rule set not downloaded yet. Update the profile and try again.</string>
+    <string name="test_match">Test match</string>
+    <string name="effective_rules">Show effective rules</string>
+    <string name="domain_or_ip">Domain or IP</string>
+    <string name="no_rule_matched">No rule matched</string>
+    <string name="match_result">Policy: %1$s\nRule: %2$s</string>
+    <string name="match_incomplete">Some rule sets are not downloaded or geo databases are missing, the result may be inaccurate.</string>
+    <string name="invalid_match_target">Enter a domain or IP</string>
     <string name="format_exit_ip">Exit IP: %1$s</string>
 </resources>

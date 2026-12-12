@@ -1,5 +1,6 @@
 package com.github.kr328.clash
 
+import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.design.LandingProxySettingsDesign
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.sendOverrideChanged
@@ -18,6 +19,8 @@ class LandingProxySettingsActivity : BaseActivity<LandingProxySettingsDesign>() 
 
         setContentDesign(design)
 
+        design.reload()
+
         defer {
             val changed = withContext(Dispatchers.IO) { store.landingProxyJson() } != initial
 
@@ -30,12 +33,23 @@ class LandingProxySettingsActivity : BaseActivity<LandingProxySettingsDesign>() 
         while (isActive) {
             select<Unit> {
                 events.onReceive {
-
+                    if (it == Event.ActivityStart) {
+                        design.reload()
+                    }
                 }
                 design.requests.onReceive {
                     when (it) {
                         LandingProxySettingsDesign.Request.PickFrontGroup -> {
                             design.requestFrontGroup(queryGroupNames())
+                        }
+                        LandingProxySettingsDesign.Request.Add -> {
+                            startActivity(LandingProxyEditActivity::class.intent)
+                        }
+                        is LandingProxySettingsDesign.Request.Edit -> {
+                            startActivity(
+                                LandingProxyEditActivity::class.intent
+                                    .putExtra(LandingProxyEditActivity.EXTRA_ID, it.id)
+                            )
                         }
                     }
                 }

@@ -254,17 +254,81 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeSetLandingProxy(JNIEnv *env
 }
 
 JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeSetBypassChina(JNIEnv *env, jobject thiz,
+                                                                     jboolean enabled) {
+    TRACE_METHOD();
+
+    setBypassChina(enabled);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryRules(JNIEnv *env, jobject thiz,
+                                                               jstring path,
+                                                               jstring secret_key,
+                                                               jstring settings,
+                                                               jint scope,
+                                                               jstring name) {
+    TRACE_METHOD();
+
+    scoped_string _path = get_string(path);
+    scoped_string _secret_key = NULL;
+    scoped_string _settings = NULL;
+    scoped_string _name = get_string(name);
+
+    if (secret_key != NULL)
+        _secret_key = get_string(secret_key);
+    if (settings != NULL)
+        _settings = get_string(settings);
+
+    scoped_string response = queryRules(_path, _secret_key, _settings, scope, _name);
+
+    return new_string(response);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeMatchRules(JNIEnv *env, jobject thiz,
+                                                               jstring path,
+                                                               jstring secret_key,
+                                                               jstring settings,
+                                                               jint scope,
+                                                               jstring name,
+                                                               jstring target) {
+    TRACE_METHOD();
+
+    scoped_string _path = get_string(path);
+    scoped_string _secret_key = NULL;
+    scoped_string _settings = NULL;
+    scoped_string _name = get_string(name);
+    scoped_string _target = get_string(target);
+
+    if (secret_key != NULL)
+        _secret_key = get_string(secret_key);
+    if (settings != NULL)
+        _settings = get_string(settings);
+
+    scoped_string response = matchRules(_path, _secret_key, _settings, scope, _name, _target);
+
+    return new_string(response);
+}
+
+JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeFetchAndValid(JNIEnv *env, jobject thiz,
                                                                     jobject callback,
                                                                     jstring path,
-                                                                    jstring url, jboolean force) {
+                                                                    jstring url,
+                                                                    jstring secret_key,
+                                                                    jboolean force) {
     TRACE_METHOD();
 
     jobject _completable = new_global(callback);
     scoped_string _path = get_string(path);
     scoped_string _url = get_string(url);
+    scoped_string _secret_key = NULL;
 
-    fetchAndValid(_completable, _path, _url, force);
+    if (secret_key != NULL)
+        _secret_key = get_string(secret_key);
+
+    fetchAndValid(_completable, _path, _url, _secret_key, force);
 }
 
 JNIEXPORT void JNICALL

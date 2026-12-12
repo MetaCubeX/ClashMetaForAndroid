@@ -20,40 +20,38 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 object ProfileProcessor {
     private val profileLock = Mutex()
-    private val processLock = Mutex()
+    private val processLocks = ConcurrentHashMap<UUID, Mutex>()
 
     suspend fun apply(context: Context, uuid: UUID, callback: IFetchObserver? = null) {
         withContext(NonCancellable) {
-            processLock.withLock {
+            withProcessingDir(context, uuid) { processingDir ->
                 val snapshot = profileLock.withLock {
                     val pending =
                         PendingDao().queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
 
                     pending.enforceFieldValid()
 
-                    context.processingDir.deleteRecursively()
-                    context.processingDir.mkdirs()
-
                     context.pendingDir.resolve(pending.uuid.toString())
-                        .copyRecursively(context.processingDir, overwrite = true)
+                        .copyRecursively(processingDir, overwrite = true)
 
                     pending
                 }
 
-                Clash.setAgeSecretKey(snapshot.ageSecretKey?.takeIf { it.isNotBlank() })
-
                 val force = snapshot.type != Profile.Type.File
-                val subscriptionInfo = fetchProfile(context, snapshot.source, force, callback)
+                val subscriptionInfo =
+                    fetchProfile(processingDir, snapshot.source, snapshot.ageSecretKey, force, callback)
 
                 profileLock.withLock {
                     if (PendingDao().queryByUUID(snapshot.uuid) == snapshot) {
                         context.importedDir.resolve(snapshot.uuid.toString()).deleteRecursively()
-                        context.processingDir.copyRecursively(context.importedDir.resolve(snapshot.uuid.toString()))
+                        processingDir.copyRecursively(context.importedDir.resolve(snapshot.uuid.toString()))
 
                         val old = ImportedDao().queryByUUID(snapshot.uuid)
                         val updateInterval = subscriptionInfo?.subUpdateInterval
@@ -91,29 +89,25 @@ object ProfileProcessor {
 
     suspend fun update(context: Context, uuid: UUID, callback: IFetchObserver?) {
         withContext(NonCancellable) {
-            processLock.withLock {
+            withProcessingDir(context, uuid) { processingDir ->
                 val snapshot = profileLock.withLock {
                     val imported =
                         ImportedDao().queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
 
-                    context.processingDir.deleteRecursively()
-                    context.processingDir.mkdirs()
-
                     context.importedDir.resolve(imported.uuid.toString())
-                        .copyRecursively(context.processingDir, overwrite = true)
+                        .copyRecursively(processingDir, overwrite = true)
 
                     imported
                 }
 
-                Clash.setAgeSecretKey(snapshot.ageSecretKey?.takeIf { it.isNotBlank() })
-
-                val subscriptionInfo = fetchProfile(context, snapshot.source, true, callback)
+                val subscriptionInfo =
+                    fetchProfile(processingDir, snapshot.source, snapshot.ageSecretKey, true, callback)
 
                 profileLock.withLock {
                     val imported = ImportedDao().queryByUUID(snapshot.uuid)
                     if (imported != null) {
                         context.importedDir.resolve(snapshot.uuid.toString()).deleteRecursively()
-                        context.processingDir.copyRecursively(context.importedDir.resolve(snapshot.uuid.toString()))
+                        processingDir.copyRecursively(context.importedDir.resolve(snapshot.uuid.toString()))
 
                         val upload = subscriptionInfo?.subUpload
                         if (upload != null) {
@@ -134,16 +128,36 @@ object ProfileProcessor {
         }
     }
 
+    /**
+     * Run [block] with an empty working directory. Different profiles are
+     * processed concurrently, requests for the same profile one after another.
+     */
+    private suspend fun withProcessingDir(context: Context, uuid: UUID, block: suspend (File) -> Unit) {
+        processLocks.getOrPut(uuid) { Mutex() }.withLock {
+            val dir = context.processingDir.resolve(uuid.toString())
+
+            dir.deleteRecursively()
+            dir.mkdirs()
+
+            try {
+                block(dir)
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
     private suspend fun fetchProfile(
-        context: Context,
+        dir: File,
         source: String,
+        ageSecretKey: String?,
         force: Boolean,
         callback: IFetchObserver?,
     ): FetchStatus? {
         var subscriptionInfo: FetchStatus? = null
         var cb = callback
 
-        Clash.fetchAndValid(context.processingDir, source, force) {
+        Clash.fetchAndValid(dir, source, ageSecretKey?.takeIf { it.isNotBlank() }, force) {
             if (it.action == FetchStatus.Action.SubscriptionInfo) {
                 subscriptionInfo = it
                 return@fetchAndValid

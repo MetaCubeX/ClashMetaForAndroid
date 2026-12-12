@@ -10,6 +10,8 @@
     <string name="behavior">行為</string>
     <string name="bypass_private_network">繞過私有網絡</string>
     <string name="bypass_private_network_summary">繞過私有網絡地址</string>
+    <string name="bypass_china_network">繞過中國大陸網絡</string>
+    <string name="bypass_china_network_summary">中國大陸域名和 IP 直連</string>
     <string name="cancel">取消</string>
     <string name="clash_logcat">Clash 日誌捕捉工具</string>
     <string name="create_profile">創建配置</string>
@@ -267,5 +269,16 @@
     <string name="override_destination">Override Destination</string>
     <string name="import_from_qr_no_permission">相機權限受限，請前往設定開啟。</string>
     <string name="import_from_qr_exception">發生系統未知異常，操作失敗。</string>
+
+    <string name="rules">規則</string>
+    <string name="no_rules">沒有規則</string>
+    <string name="rule_set_not_downloaded">規則集尚未下載，請更新配置後重試</string>
+    <string name="test_match">測試匹配</string>
+    <string name="effective_rules">顯示實際生效規則</string>
+    <string name="domain_or_ip">網域或 IP</string>
+    <string name="no_rule_matched">沒有匹配的規則</string>
+    <string name="match_result">策略：%1$s\n規則：%2$s</string>
+    <string name="match_incomplete">部分規則集尚未下載或缺少地理資料庫，結果可能不準確</string>
+    <string name="invalid_match_target">請輸入網域或 IP</string>
     <string name="format_exit_ip">落地 IP：%1$s</string>
 </resources>

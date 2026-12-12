@@ -15,9 +15,10 @@
             android:layout_marginHorizontal="@dimen/large_item_header_margin_horizontal" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="@dimen/large_item_tailing_margin_horizontal"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
@@ -33,5 +34,12 @@
                 android:layout_marginTop="@dimen/large_item_text_margin"
                 android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
         </LinearLayout>
+
+        <View
+            android:id="@+id/trailing_icon_view"
+            android:layout_width="@dimen/large_item_header_component_size"
+            android:layout_height="@dimen/large_item_header_component_size"
+            android:layout_marginEnd="@dimen/large_item_tailing_margin_horizontal"
+            android:visibility="gone" />
     </LinearLayout>
 </layout>

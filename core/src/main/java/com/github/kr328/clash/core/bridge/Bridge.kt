@@ -33,11 +33,22 @@ object Bridge {
         completable: FetchCallback,
         path: String,
         url: String,
+        secretKey: String?,
         force: Boolean
     )
 
     external fun nativeLoad(completable: CompletableDeferred<Unit>, path: String, preview: Boolean)
     external fun nativeSetLandingProxy(content: String?): String?
+    external fun nativeSetBypassChina(enabled: Boolean)
+    external fun nativeQueryRules(path: String, secretKey: String?, settings: String?, scope: Int, name: String): String
+    external fun nativeMatchRules(
+        path: String,
+        secretKey: String?,
+        settings: String?,
+        scope: Int,
+        name: String,
+        target: String,
+    ): String
     external fun nativeQueryProviders(): String
     external fun nativeUpdateProvider(
         completable: CompletableDeferred<Unit>,

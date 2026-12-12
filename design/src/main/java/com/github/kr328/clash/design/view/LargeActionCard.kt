@@ -37,6 +37,19 @@ class LargeActionCard @JvmOverloads constructor(
             binding.iconView.background = value
         }
 
+    var trailingIcon: Drawable?
+        get() = binding.trailingIconView.background
+        set(value) {
+            binding.trailingIconView.background = value
+            binding.trailingIconView.visibility = if (value == null) View.GONE else View.VISIBLE
+        }
+
+    var trailingIconDescription: CharSequence?
+        get() = binding.trailingIconView.contentDescription
+        set(value) {
+            binding.trailingIconView.contentDescription = value
+        }
+
     init {
         context.resolveClickableAttrs(attributeSet, defStyleAttr) {
             isFocusable = focusable(true)
