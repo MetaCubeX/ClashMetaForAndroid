@@ -43,6 +43,16 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         }
     }
 
+    suspend fun setExitIP(ip: String?) {
+        withContext(Dispatchers.Main) {
+            binding.exitIP = when (ip) {
+                null -> context.getString(R.string.loading)
+                "" -> context.getString(R.string.unavailable)
+                else -> ip
+            }
+        }
+    }
+
     suspend fun setForwarded(value: Long) {
         withContext(Dispatchers.Main) {
             binding.forwarded = value.trafficTotal()

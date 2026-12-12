@@ -9,6 +9,9 @@
             name="clashRunning"
             type="boolean" />
         <variable
+            name="exitIP"
+            type="String" />
+        <variable
             name="forwarded"
             type="String" />
         <variable
@@ -90,14 +93,24 @@
                     <requestFocus />
                 </com.github.kr328.clash.design.view.LargeActionCard>
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="4dp"
+                    android:text="@{@string/format_exit_ip(exitIP)}"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                    android:textDirection="ltr"
+                    android:visibility="@{clashRunning ? View.VISIBLE : View.GONE}" />
+
                 <com.github.kr328.clash.design.view.LargeActionCard
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginVertical="@dimen/main_card_margin_vertical"
                     android:onClick="@{() -> self.request(Request.OpenProxy)}"
-                    android:visibility="@{clashRunning ? View.VISIBLE : View.GONE}"
+                    android:visibility="@{clashRunning || profileName != null ? View.VISIBLE : View.GONE}"
                     app:icon="@drawable/ic_baseline_apps"
-                    app:subtext="@{mode}"
+                    app:subtext="@{clashRunning ? mode : null}"
                     app:text="@string/proxy" />
 
                 <com.github.kr328.clash.design.view.LargeActionCard
