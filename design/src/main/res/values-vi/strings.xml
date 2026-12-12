@@ -253,4 +253,19 @@
     <string name="import_from_qr">Nhập từ Mã QR</string>
     <string name="import_from_qr_no_permission">Quyền truy cập camera bị hạn chế. Vui lòng bật trong Cài đặt.</string>
     <string name="import_from_qr_exception">Đã xảy ra ngoại lệ hệ thống không xử lý được.</string>
+
+    <string name="webdav_sync">Đồng bộ WebDAV</string>
+    <string name="webdav_server">Máy chủ WebDAV</string>
+    <string name="webdav_url">Địa chỉ máy chủ</string>
+    <string name="webdav_username">Tên người dùng</string>
+    <string name="webdav_password">Mật khẩu</string>
+    <string name="webdav_sync_now">Đồng bộ ngay</string>
+    <string name="webdav_syncing">Đang đồng bộ…</string>
+    <string name="webdav_last_sync">Đồng bộ lần cuối: %s</string>
+    <string name="webdav_sync_result">Đồng bộ hoàn tất · cập nhật %1$d, tạo mới %2$d, thất bại %3$d</string>
+    <string name="webdav_sync_failed">Đồng bộ thất bại: %s</string>
+    <string name="webdav_not_configured">Địa chỉ máy chủ WebDAV đang trống</string>
+    <string name="webdav_no_backup">Không tìm thấy tệp sao lưu trên WebDAV</string>
+    <string name="webdav_no_subscription">Không tìm thấy gói đăng ký nào trong bản sao lưu</string>
+    <string name="webdav_tips">Đồng bộ các gói đăng ký từ bản sao lưu Clash Verge Rev trên máy chủ WebDAV. Hồ sơ được khớp theo tên: hồ sơ đã có sẽ được cập nhật, hồ sơ mới sẽ được tạo.</string>
 </resources>
