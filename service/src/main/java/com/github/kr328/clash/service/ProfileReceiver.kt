@@ -20,6 +20,8 @@ import com.github.kr328.clash.service.util.importedDir
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class ProfileReceiver : BroadcastReceiver() {
@@ -45,6 +47,9 @@ class ProfileReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private val RETRY_DELAY = TimeUnit.MINUTES.toMillis(15)
+        private val failures = ConcurrentHashMap<UUID, Int>()
+
         private val lock = Mutex()
         private var initialized: Boolean = false
 
@@ -77,6 +82,8 @@ class ProfileReceiver : BroadcastReceiver() {
         }
 
         fun scheduleNext(context: Context, imported: Imported) {
+            failures.remove(imported.uuid)
+
             val intent = pendingIntentOf(context, imported)
 
             context.getSystemService<AlarmManager>()?.cancel(intent)
@@ -98,6 +105,22 @@ class ProfileReceiver : BroadcastReceiver() {
 
             context.getSystemService<AlarmManager>()
                 ?.set(AlarmManager.RTC, current + interval, intent)
+        }
+
+        fun scheduleRetry(context: Context, imported: Imported) {
+            val intent = pendingIntentOf(context, imported)
+
+            context.getSystemService<AlarmManager>()?.cancel(intent)
+
+            if (imported.interval < TimeUnit.MINUTES.toMillis(15))
+                return
+
+            // retry after a failed update: 15, 30, 60 ... minutes, never later than the profile's own interval
+            val attempt = failures.merge(imported.uuid, 1) { a, b -> a + b } ?: 1
+            val delay = minOf(imported.interval, RETRY_DELAY shl (attempt - 1).coerceAtMost(10))
+
+            context.getSystemService<AlarmManager>()
+                ?.set(AlarmManager.RTC, System.currentTimeMillis() + delay, intent)
         }
 
         private suspend fun reset() = lock.withLock {

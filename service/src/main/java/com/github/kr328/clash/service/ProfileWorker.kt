@@ -92,6 +92,10 @@ class ProfileWorker : BaseService() {
             ProfileReceiver.scheduleNext(this, imported)
         } catch (e: Exception) {
             failed(imported.uuid, imported.name, e.message ?: "Unknown")
+
+            // Without this, one failed scheduled update (no network when the alarm fires, a timeout)
+            // leaves the profile with no alarm at all until a reboot, an app update or a manual update.
+            ProfileReceiver.scheduleRetry(this, imported)
         }
     }
 
