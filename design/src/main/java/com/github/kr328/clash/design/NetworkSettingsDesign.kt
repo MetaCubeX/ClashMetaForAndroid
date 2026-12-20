@@ -71,6 +71,13 @@ class NetworkSettingsDesign(
             )
 
             switch(
+                value = srvStore::tcpFragmentRelay,
+                title = R.string.tcp_fragment_relay,
+                summary = R.string.tcp_fragment_relay_summary,
+                configure = vpnDependencies::add,
+            )
+
+            switch(
                 value = srvStore::allowBypass,
                 title = R.string.allow_bypass,
                 summary = R.string.allow_bypass_summary,

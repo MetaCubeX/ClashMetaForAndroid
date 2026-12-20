@@ -137,6 +137,8 @@
     <string name="bypass_private_network_summary">Bypass private network addresses</string>
     <string name="dns_hijacking">DNS Hijacking</string>
     <string name="dns_hijacking_summary">Handle all dns packet</string>
+    <string name="tcp_fragment_relay">TCP First-Packet Fragmentation Relay</string>
+    <string name="tcp_fragment_relay_summary">Route plain Shadowsocks/VMess nodes through a local relay that splits the first 2 KB of each connection and retries on resets. TLS/WebSocket nodes stay unchanged.</string>
     <string name="block_loopback">Block Loopback</string>
     <string name="block_loopback_summary">Block loopback connections</string>
     <string name="allow_bypass">Allow Bypass</string>

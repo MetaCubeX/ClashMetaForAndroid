@@ -41,6 +41,11 @@ class ServiceStore(context: Context) {
         defaultValue = true
     )
 
+    var tcpFragmentRelay: Boolean by store.boolean(
+        key = "tcp_fragment_relay",
+        defaultValue = false
+    )
+
     var systemProxy by store.boolean(
         key = "system_proxy",
         defaultValue = true

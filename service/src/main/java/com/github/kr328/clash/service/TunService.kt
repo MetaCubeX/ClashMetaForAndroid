@@ -3,22 +3,31 @@ package com.github.kr328.clash.service
 import android.annotation.TargetApi
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import androidx.core.content.getSystemService
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.constants.Components
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.clash.clashRuntime
 import com.github.kr328.clash.service.clash.module.*
 import com.github.kr328.clash.service.model.AccessControlMode
+import com.github.kr328.clash.service.relay.RelayController
+import com.github.kr328.clash.service.relay.SocketProtector
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 import com.github.kr328.clash.service.util.parseCIDR
+import com.github.kr328.clash.service.util.relayDir
 import com.github.kr328.clash.service.util.sendClashStarted
 import com.github.kr328.clash.service.util.sendClashStopped
 import kotlinx.coroutines.*
 import kotlinx.coroutines.selects.select
+import java.net.DatagramSocket
+import java.net.InetSocketAddress
+import java.net.Socket
 
 class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.Default) {
     private val self: TunService
@@ -31,7 +40,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
         val close = install(CloseModule(self))
         val tun = install(TunModule(self))
-        val config = install(ConfigurationModule(self))
         val network = install(NetworkObserveModule(self))
 
         if (store.dynamicNotification)
@@ -43,8 +51,24 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         install(TimeZoneModule(self))
         install(SuspendModule(self))
 
+        var relay: RelayController? = null
         try {
             tun.open()
+
+            if (store.tcpFragmentRelay) {
+                relay = RelayController(
+                    rootDir = self.relayDir,
+                    protector = object : SocketProtector {
+                        override fun protect(socket: Socket): Boolean = self.protect(socket)
+
+                        override fun protect(socket: DatagramSocket): Boolean = self.protect(socket)
+                    },
+                    systemDnsProvider = self::systemDnsEndpoints,
+                    log = { message -> Log.d(message) },
+                )
+            }
+
+            val config = install(ConfigurationModule(self, relay))
 
             while (isActive) {
                 val quit = select<Boolean> {
@@ -73,6 +97,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
             reason = e.message
         } finally {
             withContext(NonCancellable) {
+                relay?.close()
                 tun.close()
 
                 stopSelf()
@@ -226,6 +251,30 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         }
 
         attach(device)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun systemDnsEndpoints(): List<InetSocketAddress> {
+        val connectivity = getSystemService<ConnectivityManager>() ?: return emptyList()
+
+        return runCatching {
+            connectivity.allNetworks.asSequence()
+                .filter { network ->
+                    val capabilities = connectivity.getNetworkCapabilities(network) ?: return@filter false
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
+                        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                }
+                .flatMap { network ->
+                    connectivity.getLinkProperties(network)?.dnsServers?.asSequence() ?: emptySequence()
+                }
+                .map { InetSocketAddress(it, 53) }
+                .distinct()
+                .toList()
+        }.getOrElse { e ->
+            Log.w("Enumerate system DNS: ${e.message}", e)
+            emptyList()
+        }
     }
 
     companion object {

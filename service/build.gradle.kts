@@ -19,6 +19,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.kaidl.runtime)
     implementation(libs.rikkax.multiprocess)
+    implementation(libs.snakeyaml)
+
+    testImplementation(libs.junit)
 }
 
 afterEvaluate {

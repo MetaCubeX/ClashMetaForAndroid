@@ -24,6 +24,8 @@
     <string name="disabled">已禁用</string>
     <string name="dns_hijacking">DNS 劫持</string>
     <string name="dns_hijacking_summary">处理所有 DNS 数据包</string>
+    <string name="tcp_fragment_relay">TCP 首包分片中继</string>
+    <string name="tcp_fragment_relay_summary">将未做 TLS/WebSocket 的 Shadowsocks/VMess 节点改走本地中继，拆分连接前 2 KB 并在出现 RST 时重试。TLS/WebSocket 节点保持原样。</string>
     <string name="duplicate">复制</string>
     <string name="share_qr_code">二维码分享</string>
     <string name="qr_code_generation_failed">无法为此链接生成二维码。</string>

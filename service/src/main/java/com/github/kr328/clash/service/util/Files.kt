@@ -12,6 +12,9 @@ val Context.pendingDir: File
 val Context.processingDir: File
     get() = filesDir.resolve("processing")
 
+val Context.relayDir: File
+    get() = filesDir.resolve("relay")
+
 val File.directoryLastModified: Long?
     get() {
         return walk().map { it.lastModified() }.maxOrNull()
