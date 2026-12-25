@@ -247,6 +247,9 @@ func FetchAndValid(
 
 	reportStatus(string(bytes))
 
+	// Validation must not open the running resolver's persistent fake-IP pool.
+	// A temporary pool still exercises the same range and DNS configuration.
+	rawCfg.Profile.StoreFakeIP = false
 	cfg, err := Parse(rawCfg)
 	if err != nil {
 		return err
