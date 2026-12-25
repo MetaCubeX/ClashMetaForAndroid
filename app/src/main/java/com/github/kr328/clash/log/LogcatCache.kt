@@ -20,7 +20,6 @@ class LogcatCache {
                 array.removeFromStart(1)
 
                 removed++
-                appended--
             }
 
             array.addLast(msg)
@@ -37,8 +36,8 @@ class LogcatCache {
 
             Snapshot(
                 List(array.size()) { array[it] },
-                removed,
-                if (full) array.size() + appended else appended
+                if (full) 0 else removed,
+                if (full) array.size() else appended
             ).also {
                 removed = 0
                 appended = 0

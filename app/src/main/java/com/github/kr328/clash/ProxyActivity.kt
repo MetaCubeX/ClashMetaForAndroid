@@ -14,11 +14,13 @@ import kotlinx.coroutines.sync.withPermit
 
 class ProxyActivity : BaseActivity<ProxyDesign>() {
     override suspend fun main() {
-        val mode = withClash { queryOverride(Clash.OverrideSlot.Session).mode }
-        val names = withClash { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
+        val (mode, names) = withClash {
+            queryOverride(Clash.OverrideSlot.Session).mode to
+                queryProxyGroupNames(uiStore.proxyExcludeNotSelectable)
+        }
         val states = List(names.size) { ProxyState("?") }
-        val unorderedStates = names.indices.map { names[it] to states[it] }.toMap()
-        val reloadLock = Semaphore(10)
+        val unorderedStates = names.indices.associate { names[it] to states[it] }
+        val reloadLock = Semaphore(4)
 
         val design = ProxyDesign(
             this,
@@ -57,7 +59,10 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                             finish()
                         }
                         ProxyDesign.Request.ReloadAll -> {
-                            names.indices.forEach { idx ->
+                            // Load the currently visible group and its immediate neighbors first.
+                            val current = design.currentGroupIndex.coerceIn(0, (names.size - 1).coerceAtLeast(0))
+                            val ordered = names.indices.sortedBy { kotlin.math.abs(it - current) }
+                            ordered.forEach { idx ->
                                 design.requests.trySend(ProxyDesign.Request.Reload(idx))
                             }
                         }

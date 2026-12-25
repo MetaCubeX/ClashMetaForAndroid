@@ -1,9 +1,7 @@
 package com.github.kr328.clash.design.component
 
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Rect
+import android.os.SystemClock
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.design.model.ProxyState
 import kotlin.math.absoluteValue
@@ -15,25 +13,21 @@ class ProxyViewState(
     private val parent: ProxyState,
     private val link: ProxyState?
 ) {
-    val paint = Paint()
-    val rect = Rect()
-    val path = Path()
-
     var title: String = ""
     var subtitle: String = ""
     var delayText: String = ""
     var background: Int = config.unselectedBackground
     var controls: Int = config.unselectedControl
 
-    private var delay: Int = 0
+    private var delay: Int = Int.MIN_VALUE
     private var selected: Boolean = false
     private var parentNow: String = ""
     private var linkNow: String? = null
 
-    private var lastFrameTime = System.currentTimeMillis()
+    private var lastFrameTime = SystemClock.uptimeMillis()
 
     fun update(snap: Boolean): Boolean {
-        val frameTime = System.currentTimeMillis()
+        val frameTime = SystemClock.uptimeMillis()
         var invalidate = false
 
         if (proxy.isGroup) {

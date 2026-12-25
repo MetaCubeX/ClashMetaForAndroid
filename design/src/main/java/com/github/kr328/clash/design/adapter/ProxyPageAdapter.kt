@@ -46,7 +46,15 @@ class ProxyPageAdapter(
                 this.swapDataSet(this::states, states, false)
             }
 
-            requestRedrawVisible()
+            requestRedrawIfVisible(position)
+        }
+    }
+
+    private fun requestRedrawIfVisible(position: Int) {
+        val visibleRoot = parent?.firstVisibleView ?: return
+        val holder = factory.fromRoot(visibleRoot)
+        if (holder.recyclerView.position == position) {
+            holder.recyclerView.invalidateChildren()
         }
     }
 

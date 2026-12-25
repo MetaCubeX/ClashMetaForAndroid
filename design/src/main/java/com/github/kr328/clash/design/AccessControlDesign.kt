@@ -3,6 +3,7 @@ package com.github.kr328.clash.design
 import android.content.Context
 import android.view.View
 import androidx.core.widget.addTextChangedListener
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.design.adapter.AppAdapter
 import com.github.kr328.clash.design.component.AccessControlMenu
 import com.github.kr328.clash.design.databinding.DesignAccessControlBinding
@@ -61,6 +62,8 @@ class AccessControlDesign(
         binding.mainList.recyclerList.also {
             it.bindAppBarElevation(binding.activityBarLayout)
             it.applyLinearAdapter(context, adapter)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
 
         binding.menuView.setOnClickListener {
@@ -92,6 +95,8 @@ class AccessControlDesign(
 
             binding.surface = dialog.surface
             binding.mainList.applyLinearAdapter(context, adapter)
+            binding.mainList.setHasFixedSize(true)
+            (binding.mainList.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             binding.keywordView.addTextChangedListener {
                 filter.trySend(Unit)
             }

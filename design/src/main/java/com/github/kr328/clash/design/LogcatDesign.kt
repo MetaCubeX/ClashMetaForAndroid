@@ -1,5 +1,6 @@
 package com.github.kr328.clash.design
 
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -35,15 +36,34 @@ class LogcatDesign(
         }
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     suspend fun patchMessages(messages: List<LogMessage>, removed: Int, appended: Int) {
         withContext(Dispatchers.Main) {
+            val oldSize = adapter.messages.size
+            val newSize = messages.size
             adapter.messages = messages
 
-            adapter.notifyItemRangeInserted(adapter.messages.size, appended)
-            adapter.notifyItemRangeRemoved(0, removed)
+            when {
+                oldSize == 0 -> {
+                    if (newSize > 0) {
+                        adapter.notifyItemRangeInserted(0, newSize)
+                    }
+                }
+                removed < 0 || appended < 0 || removed >= oldSize || oldSize - removed + appended != newSize -> {
+                    adapter.notifyDataSetChanged()
+                }
+                else -> {
+                    if (removed > 0) {
+                        adapter.notifyItemRangeRemoved(0, removed)
+                    }
+                    if (appended > 0) {
+                        adapter.notifyItemRangeInserted(oldSize - removed, appended)
+                    }
+                }
+            }
 
-            if (streaming && binding.recyclerList.isTop) {
-                binding.recyclerList.scrollToPosition(messages.size - 1)
+            if (streaming && newSize > 0 && binding.recyclerList.isTop) {
+                binding.recyclerList.scrollToPosition(newSize - 1)
             }
         }
     }
@@ -64,6 +84,9 @@ class LogcatDesign(
                 reverseLayout = true
                 stackFromEnd = true
             }
+        }
+        if (streaming) {
+            binding.recyclerList.itemAnimator = null
         }
         binding.recyclerList.adapter = adapter
     }

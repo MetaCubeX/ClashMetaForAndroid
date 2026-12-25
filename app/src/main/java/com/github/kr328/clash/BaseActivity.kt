@@ -8,6 +8,7 @@ import android.view.View
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.getSystemService
+import com.github.kr328.clash.common.compat.applySystemBarColorsCompat
 import com.github.kr328.clash.common.compat.isAllowForceDarkCompat
 import com.github.kr328.clash.common.compat.isLightNavigationBarCompat
 import com.github.kr328.clash.common.compat.isLightStatusBarsCompat
@@ -18,7 +19,6 @@ import com.github.kr328.clash.design.model.DarkMode
 import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.design.ui.DayNight
 import com.github.kr328.clash.design.util.resolveThemedBoolean
-import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.remote.Broadcasts
 import com.github.kr328.clash.remote.Remote
@@ -78,11 +78,8 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     }
 
     suspend fun setContentDesign(design: D) {
-        suspendCoroutine<Unit> {
-            window.decorView.post {
-                this.design = design
-                it.resume(Unit)
-            }
+        withContext(Dispatchers.Main.immediate) {
+            this@BaseActivity.design = design
         }
     }
 
@@ -90,9 +87,15 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         super.onCreate(savedInstanceState)
         applyDayNight()
 
-        // Apply excludeFromRecents setting to all app tasks.
-        checkNotNull(getSystemService<ActivityManager>()).appTasks.forEach { task ->
-            task.setExcludeFromRecents(uiStore.hideFromRecents)
+        // Apply excludeFromRecents only when the setting or task changes to avoid redundant Binder IPCs.
+        val excludeFromRecents = uiStore.hideFromRecents
+        val currentTaskId = taskId
+        if (lastExcludeFromRecents != excludeFromRecents || lastExcludeTaskId != currentTaskId) {
+            getSystemService<ActivityManager>()?.appTasks?.forEach { task ->
+                task.setExcludeFromRecents(excludeFromRecents)
+            }
+            lastExcludeFromRecents = excludeFromRecents
+            lastExcludeTaskId = currentTaskId
         }
 
         launch {
@@ -150,7 +153,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     }
 
     override fun onSupportNavigateUp(): Boolean {
-        this.onBackPressed()
+        onBackPressedDispatcher.onBackPressed()
         return true
     }
 
@@ -205,9 +208,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
 
         window.isAllowForceDarkCompat = false
         window.isSystemBarsTranslucentCompat = true
-        
-        window.statusBarColor = resolveThemedColor(android.R.attr.statusBarColor)
-        window.navigationBarColor = resolveThemedColor(android.R.attr.navigationBarColor)
+        window.applySystemBarColorsCompat(this)
 
         if (Build.VERSION.SDK_INT >= 23) {
             window.isLightStatusBarsCompat = resolveThemedBoolean(android.R.attr.windowLightStatusBar)
@@ -230,5 +231,10 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         ProfileChanged,
         ProfileUpdateCompleted,
         ProfileUpdateFailed,
+    }
+
+    companion object {
+        private var lastExcludeFromRecents: Boolean? = null
+        private var lastExcludeTaskId: Int = -1
     }
 }

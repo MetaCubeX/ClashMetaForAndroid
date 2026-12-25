@@ -12,7 +12,9 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
         val root: View,
     ) : RecyclerView.ViewHolder(root)
 
-    private val childrenPool = RecyclerView.RecycledViewPool()
+    private val childrenPool = RecyclerView.RecycledViewPool().apply {
+        setMaxRecycledViews(0, 48)
+    }
 
     fun newInstance(): Holder {
         val root = VerticalScrollableHost(config.context).apply {
@@ -33,19 +35,22 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
 
         recyclerView.apply {
             layoutManager = GridLayoutManager(config.context, 6).apply {
+                initialPrefetchItemCount = 12
                 spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                     override fun getSpanSize(position: Int): Int {
-                        var grids:Int = 0
-                        when(config.proxyLine){
-                            2 -> grids = 3
-                            3 -> grids = 2
+                        return when (config.proxyLine) {
+                            1 -> 6
+                            2 -> 3
+                            3 -> 2
+                            else -> 3
                         }
-                        return if (config.proxyLine==1) 6 else grids
                     }
                 }
             }
 
             setRecycledViewPool(childrenPool)
+            setHasFixedSize(true)
+            itemAnimator = null
 
             clipToPadding = false
         }

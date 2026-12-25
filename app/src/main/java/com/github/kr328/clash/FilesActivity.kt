@@ -2,13 +2,11 @@
 
 package com.github.kr328.clash
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
+import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import com.github.kr328.clash.common.util.grantPermissions
 import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.common.util.uuid
@@ -24,6 +22,18 @@ import java.util.*
 import java.util.concurrent.TimeUnit
 
 class FilesActivity : BaseActivity<FilesDesign>() {
+    private val popStackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            design?.requests?.trySend(FilesDesign.Request.PopStack)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        onBackPressedDispatcher.addCallback(this, popStackCallback)
+    }
+
     override suspend fun main() {
         val uuid = intent.uuid ?: return finish()
         val profile = withProfile { queryByUUID(uuid) } ?: return finish()
@@ -122,10 +132,6 @@ class FilesActivity : BaseActivity<FilesDesign>() {
         }
     }
 
-    override fun onBackPressed() {
-        design?.requests?.trySend(FilesDesign.Request.PopStack)
-    }
-
     private suspend fun FilesDesign.fetch(client: FilesClient, stack: Stack<String>, root: String) {
         val documentId = stack.lastOrNull() ?: root
         val files = if (stack.empty()) {
@@ -137,6 +143,7 @@ class FilesActivity : BaseActivity<FilesDesign>() {
             client.list(documentId)
         }
 
+        popStackCallback.isEnabled = stack.isNotEmpty()
         swapFiles(files, stack.empty())
     }
 }

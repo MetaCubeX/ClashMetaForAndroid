@@ -6,7 +6,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.design.databinding.AdapterAppBinding
 import com.github.kr328.clash.design.model.AppInfo
 import com.github.kr328.clash.design.util.layoutInflater
-import com.github.kr328.clash.design.util.root
 
 class AppAdapter(
     private val context: Context,
@@ -21,10 +20,19 @@ class AppAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        return Holder(
-            AdapterAppBinding
-                .inflate(context.layoutInflater, context.root, false)
-        )
+        val binding = AdapterAppBinding.inflate(context.layoutInflater, parent, false)
+        val holder = Holder(binding)
+        binding.root.setOnClickListener {
+            val app = binding.app ?: return@setOnClickListener
+            if (binding.selected) {
+                selected.remove(app.packageName)
+                binding.selected = false
+            } else {
+                selected.add(app.packageName)
+                binding.selected = true
+            }
+        }
+        return holder
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -32,15 +40,6 @@ class AppAdapter(
 
         holder.binding.app = current
         holder.binding.selected = current.packageName in selected
-        holder.binding.root.setOnClickListener {
-            if (holder.binding.selected) {
-                selected.remove(current.packageName)
-                holder.binding.selected = false
-            } else {
-                selected.add(current.packageName)
-                holder.binding.selected = true
-            }
-        }
     }
 
     override fun getItemCount(): Int {

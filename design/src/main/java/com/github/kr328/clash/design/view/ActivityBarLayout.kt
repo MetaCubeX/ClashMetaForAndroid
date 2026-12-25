@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
+import androidx.core.graphics.ColorUtils
 import com.github.kr328.clash.design.util.resolveThemedColor
 
 class ActivityBarLayout @JvmOverloads constructor(
@@ -15,9 +16,8 @@ class ActivityBarLayout @JvmOverloads constructor(
     @StyleRes defStyleRes: Int = 0
 ) : FrameLayout(context, attributeSet, defStyleAttr, defStyleRes) {
     init {
-        alpha = 0.96f
-
-        setBackgroundColor(context.resolveThemedColor(android.R.attr.windowBackground))
+        val bg = context.resolveThemedColor(android.R.attr.windowBackground)
+        setBackgroundColor(ColorUtils.setAlphaComponent(bg, 245))
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {

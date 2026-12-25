@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.view.View
 import android.widget.Toast
+import androidx.core.graphics.ColorUtils
 import androidx.viewpager2.widget.ViewPager2
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.TunnelState
@@ -63,6 +64,9 @@ class ProxyDesign(
 
     override val root: View = binding.root
 
+    val currentGroupIndex: Int
+        get() = if (binding.pagesView.adapter != null) binding.pagesView.currentItem else 0
+
     suspend fun updateGroup(
         position: Int,
         proxies: List<Proxy>,
@@ -107,11 +111,21 @@ class ProxyDesign(
             binding.pagesView.visibility = View.GONE
             binding.urlTestFloatView.visibility = View.GONE
         } else {
+            val translucentBg = ColorUtils.setAlphaComponent(
+                context.resolveThemedColor(android.R.attr.windowBackground),
+                245
+            )
+            binding.tabLayoutView.setBackgroundColor(translucentBg)
+            binding.elevationView.setBackgroundColor(translucentBg)
+
             binding.urlTestFloatView.supportImageTintList = ColorStateList.valueOf(
                 context.resolveThemedColor(com.google.android.material.R.attr.colorOnPrimary)
             )
 
+            val initialPosition = groupNames.indexOf(uiStore.proxyLastGroup).coerceAtLeast(0)
+
             binding.pagesView.apply {
+                offscreenPageLimit = 1
                 adapter = ProxyPageAdapter(
                     surface,
                     config,
@@ -142,11 +156,8 @@ class ProxyDesign(
                 tab.text = groupNames[index]
             }.attach()
 
-            val initialPosition = groupNames.indexOf(uiStore.proxyLastGroup)
-
-            binding.pagesView.post {
-                if (initialPosition > 0)
-                    binding.pagesView.setCurrentItem(initialPosition, false)
+            if (initialPosition > 0) {
+                binding.pagesView.setCurrentItem(initialPosition, false)
             }
         }
     }

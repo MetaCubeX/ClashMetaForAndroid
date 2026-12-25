@@ -18,15 +18,23 @@ class ProxyViewConfig(val context: Context, var proxyLine: Int) {
 
     val unselectedControl = context.resolveThemedColor(com.google.android.material.R.attr.colorOnSurface)
     val unselectedBackground: Int
-        get() = if (proxyLine==1) Color.TRANSPARENT else colorSurface
+        get() = if (proxyLine == 1) Color.TRANSPARENT else colorSurface
+
+    // Pre-resolve dimension pixels once to avoid synchronized Resources lookups on every measure/draw.
+    private val contentPaddingGrid2 = context.getPixels(R.dimen.proxy_content_padding).toFloat()
+    private val contentPaddingGrid3 = context.getPixels(R.dimen.proxy_content_padding_grid3).toFloat()
+    private val textMarginGrid2 = context.getPixels(R.dimen.proxy_text_margin).toFloat()
+    private val textMarginGrid3 = context.getPixels(R.dimen.proxy_text_margin_grid3).toFloat()
+    private val textSizeGrid2 = context.getPixels(R.dimen.proxy_text_size).toFloat()
+    private val textSizeGrid3 = context.getPixels(R.dimen.proxy_text_size_grid3).toFloat()
 
     val layoutPadding = context.getPixels(R.dimen.proxy_layout_padding).toFloat()
-    val contentPadding
-        get() = if (proxyLine==2) context.getPixels(R.dimen.proxy_content_padding).toFloat() else context.getPixels(R.dimen.proxy_content_padding_grid3).toFloat()
-    val textMargin
-        get() = if (proxyLine==2) context.getPixels(R.dimen.proxy_text_margin).toFloat() else context.getPixels(R.dimen.proxy_text_margin_grid3).toFloat()
-    val textSize
-        get() = if (proxyLine==2) context.getPixels(R.dimen.proxy_text_size).toFloat() else context.getPixels(R.dimen.proxy_text_size_grid3).toFloat()
+    val contentPadding: Float
+        get() = if (proxyLine == 2) contentPaddingGrid2 else contentPaddingGrid3
+    val textMargin: Float
+        get() = if (proxyLine == 2) textMarginGrid2 else textMarginGrid3
+    val textSize: Float
+        get() = if (proxyLine == 2) textSizeGrid2 else textSizeGrid3
 
     val shadow = Color.argb(
         0x15,
@@ -37,4 +45,5 @@ class ProxyViewConfig(val context: Context, var proxyLine: Int) {
 
     val cardRadius = context.getPixels(R.dimen.proxy_card_radius).toFloat()
     var cardOffset = context.getPixels(R.dimen.proxy_card_offset).toFloat()
+    val cardElevation = context.resources.displayMetrics.density * 1.5f
 }

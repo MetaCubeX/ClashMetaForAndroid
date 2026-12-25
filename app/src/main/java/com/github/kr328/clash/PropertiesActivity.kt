@@ -1,5 +1,7 @@
 package com.github.kr328.clash
 
+import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.setUUID
 import com.github.kr328.clash.common.util.uuid
@@ -17,6 +19,29 @@ import com.github.kr328.clash.design.R
 class PropertiesActivity : BaseActivity<PropertiesDesign>() {
     private var canceled: Boolean = false
     private lateinit var original: Profile
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val currentDesign = design
+                if (currentDesign == null || !::original.isInitialized) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    return
+                }
+
+                launch {
+                    if (!currentDesign.progressing) {
+                        if (original == currentDesign.profile || currentDesign.requestExitWithoutSaving()) {
+                            finish()
+                        }
+                    }
+                }
+            }
+        })
+    }
 
     override suspend fun main() {
         setResult(RESULT_CANCELED)
@@ -67,17 +92,6 @@ class PropertiesActivity : BaseActivity<PropertiesDesign>() {
                 }
             }
         }
-    }
-
-    override fun onBackPressed() {
-        design?.apply {
-            launch {
-                if (!progressing) {
-                    if (original == profile || requestExitWithoutSaving())
-                        finish()
-                }
-            }
-        } ?: return super.onBackPressed()
     }
 
     private suspend fun PropertiesDesign.verifyAndCommit() {
