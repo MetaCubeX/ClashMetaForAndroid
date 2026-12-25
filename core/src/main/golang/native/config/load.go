@@ -4,7 +4,9 @@ import (
 	"os"
 	P "path"
 	"runtime"
+	"runtime/debug"
 	"strings"
+	"time"
 
 	"cfa/native/app"
 
@@ -80,7 +82,17 @@ func Load(path string) error {
 
 	app.ApplySubtitlePattern(rawCfg.ClashForAndroid.UiSubtitlePattern)
 
+	rawCfg = nil
+	cfg = nil
+
 	runtime.GC()
+	debug.FreeOSMemory()
+
+	// Release transient post-load allocations (geodata/rule init) shortly after startup.
+	time.AfterFunc(3*time.Second, func() {
+		runtime.GC()
+		debug.FreeOSMemory()
+	})
 
 	return nil
 }

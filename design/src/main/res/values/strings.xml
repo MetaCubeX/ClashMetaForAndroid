@@ -373,4 +373,15 @@
     <string name="shortcut_start_long">Start Clash service</string>
     <string name="shortcut_stop_short">Stop Clash</string>
     <string name="shortcut_stop_long">Stop Clash service</string>
+
+    <string name="keep_alive">Background Keep-Alive (SOCKS Mode)</string>
+    <string name="keep_alive_summary">Applies to SOCKS mode (ClashService) only: zero wakeup alarms, low-power event recovery, and Go memory trimming. VPN mode is managed by system VpnService and unaffected.</string>
+    <string name="notification_listener_anchor">System Keep-Alive Anchor (Notification Access)</string>
+    <string name="notification_listener_granted">Granted — system-bound process protection &amp; instant auto-recovery active (reads zero notifications)</string>
+    <string name="notification_listener_required">Not granted — recommended on ColorOS/OEM ROMs for system-level process protection &amp; instant recovery (reads zero notifications)</string>
+    <string name="battery_optimization">Ignore Battery Optimization</string>
+    <string name="battery_optimization_required">Battery optimization is enabled; allow this app to ignore it for reliable keep-alive</string>
+    <string name="battery_optimization_ignored">Battery optimization is already ignored for this app</string>
+    <string name="app_background_settings">Auto-Start &amp; Background Settings</string>
+    <string name="app_background_settings_summary">Open system app details to allow auto-start and unrestricted background activity</string>
 </resources>

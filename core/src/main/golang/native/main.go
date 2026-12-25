@@ -24,6 +24,10 @@ func main() {
 
 //export coreInit
 func coreInit(home, versionName, gitVersion C.c_string, sdkVersion C.int) {
+	// Keep Go heap compact on mobile devices to avoid OEM PSI/LMK kills during rule parsing.
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(96 << 20)
+
 	h := C.GoString(home)
 	v := C.GoString(versionName)
 	g := C.GoString(gitVersion)

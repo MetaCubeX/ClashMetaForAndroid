@@ -18,4 +18,9 @@
     <string name="provider_files">Provider Files</string>
     <string name="profile_updater">Profile Updater</string>
     <string name="profile_updating">Profile Updating</string>
+    <string name="keep_alive_channel">Background Keep-Alive</string>
+    <string name="keep_alive_channel_description">Alerts when the background service cannot be restored</string>
+    <string name="keep_alive_restart_failed_title">Background keep-alive interrupted</string>
+    <string name="keep_alive_restart_failed_text">Tap to open Clash Meta for Android and restore the connection</string>
+    <string name="keep_alive_listener_label">Clash Keep-Alive Anchor (No Notification Read)</string>
 </resources>
