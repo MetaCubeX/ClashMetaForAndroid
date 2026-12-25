@@ -154,13 +154,17 @@ func PatchSelector(selector, name string) bool {
 		return false
 	}
 
+	prev := g.Now()
+
 	if err := s.Set(name); err != nil {
 		log.Warnln("Patch selector `%s`: %s", selector, err.Error())
 	}
 
 	log.Infoln("Patch selector %s -> %s", selector, name)
 
-	closeConnByGroup(selector)
+	if prev != name {
+		closeConnByGroup(selector)
+	}
 
 	return true
 }

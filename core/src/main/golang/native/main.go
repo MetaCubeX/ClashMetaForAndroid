@@ -24,6 +24,9 @@ func main() {
 
 //export coreInit
 func coreInit(home, versionName, gitVersion C.c_string, sdkVersion C.int) {
+	// Keep Go heap compact on mobile devices to avoid OEM PSI/LMK kills during standby.
+	config.ApplySteadyMemoryPolicy()
+
 	h := C.GoString(home)
 	v := C.GoString(versionName)
 	g := C.GoString(gitVersion)
@@ -36,12 +39,15 @@ func coreInit(home, versionName, gitVersion C.c_string, sdkVersion C.int) {
 
 //export reset
 func reset() {
+	wasDefault := config.IsDefaultLoaded()
 	config.LoadDefault()
 	tunnel.ResetStatistic()
 	tunnel.CloseAllConnections()
 
-	runtime.GC()
-	debug.FreeOSMemory()
+	if !wasDefault {
+		runtime.GC()
+		debug.FreeOSMemory()
+	}
 }
 
 //export forceGc
