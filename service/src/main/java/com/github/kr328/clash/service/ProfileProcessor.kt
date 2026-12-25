@@ -12,6 +12,7 @@ import com.github.kr328.clash.service.data.PendingDao
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.remote.IFetchObserver
 import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.util.ProfileRevision
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.pendingDir
 import com.github.kr328.clash.service.util.processingDir
@@ -112,8 +113,16 @@ object ProfileProcessor {
                 profileLock.withLock {
                     val imported = ImportedDao().queryByUUID(snapshot.uuid)
                     if (imported != null) {
-                        context.importedDir.resolve(snapshot.uuid.toString()).deleteRecursively()
-                        context.processingDir.copyRecursively(context.importedDir.resolve(snapshot.uuid.toString()))
+                        val dir = context.importedDir.resolve(snapshot.uuid.toString())
+                        val now = System.currentTimeMillis()
+                        val same = imported == snapshot &&
+                            ServiceStore(context).activeProfile == snapshot.uuid &&
+                            ProfileRevision.valid(imported.expire, now) &&
+                            ProfileRevision.refreshIfEqual(dir, context.processingDir, now)
+                        if (!same) {
+                            dir.deleteRecursively()
+                            context.processingDir.copyRecursively(dir)
+                        }
 
                         val upload = subscriptionInfo?.subUpload
                         if (upload != null) {
@@ -127,7 +136,7 @@ object ProfileProcessor {
                             )
                         }
 
-                        context.sendProfileChanged(snapshot.uuid)
+                        context.sendProfileChanged(snapshot.uuid, sameBundle = same)
                     }
                 }
             }
