@@ -282,4 +282,15 @@
     <string name="shortcut_start_long">启动 Clash 服务</string>
     <string name="shortcut_stop_short">停止 Clash</string>
     <string name="shortcut_stop_long">停止 Clash 服务</string>
+
+    <string name="keep_alive">后台保活（SOCKS 模式）</string>
+    <string name="keep_alive_summary">仅作用于 SOCKS 模式（ClashService）：零唤醒闹钟防高耗电查杀、事件驱动恢复与内存瘦身；VPN 模式由系统 VpnService 托管，不受影响</string>
+    <string name="notification_listener_anchor">系统保活锚点（通知使用权）</string>
+    <string name="notification_listener_granted">已授权：系统托管后台进程与秒级自愈已生效（不读取任何通知）</string>
+    <string name="notification_listener_required">未授权：推荐开启以获得系统级防杀权重与后台拉起权限（不读取任何通知）</string>
+    <string name="battery_optimization">忽略电池优化</string>
+    <string name="battery_optimization_required">当前受系统电池优化限制，建议允许本应用忽略电池优化</string>
+    <string name="battery_optimization_ignored">已忽略电池优化</string>
+    <string name="app_background_settings">自启动与后台权限</string>
+    <string name="app_background_settings_summary">前往系统应用详情，确认允许自启动与完全后台行为</string>
 </resources>

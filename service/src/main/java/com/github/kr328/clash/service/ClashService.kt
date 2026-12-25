@@ -6,6 +6,8 @@ import android.os.IBinder
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.clash.clashRuntime
 import com.github.kr328.clash.service.clash.module.*
+import com.github.kr328.clash.service.keepalive.KeepAliveScheduler
+import com.github.kr328.clash.service.keepalive.KeepAliveTrimModule
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 import com.github.kr328.clash.service.util.sendClashStarted
@@ -20,6 +22,12 @@ class ClashService : BaseService() {
         get() = this
 
     private var reason: String? = null
+
+    private var keepAliveAttached: Boolean = false
+    @Volatile
+    private var userRequestedStop: Boolean = false
+    @Volatile
+    private var configFailed: Boolean = false
 
     private val runtime = clashRuntime {
         val store = ServiceStore(self)
@@ -36,14 +44,18 @@ class ClashService : BaseService() {
         install(AppListCacheModule(self))
         install(TimeZoneModule(self))
         install(SuspendModule(self))
+        install(KeepAliveTrimModule(self))
 
         try {
             while (isActive) {
                 val quit = select<Boolean> {
                     close.onEvent {
+                        userRequestedStop = true
+
                         true
                     }
                     config.onEvent {
+                        configFailed = true
                         reason = it.message
 
                         true
@@ -58,6 +70,7 @@ class ClashService : BaseService() {
         } catch (e: Exception) {
             Log.e("Create clash runtime: ${e.message}", e)
 
+            configFailed = true
             reason = e.message
         } finally {
             withContext(NonCancellable) {
@@ -73,9 +86,13 @@ class ClashService : BaseService() {
             return stopSelf()
 
         StatusProvider.serviceRunning = true
+        StatusProvider.clashServiceRunning = true
 
         StaticNotificationModule.createNotificationChannel(this)
         StaticNotificationModule.notifyLoadingNotification(this)
+
+        KeepAliveScheduler.onServiceStarted(this)
+        keepAliveAttached = true
 
         runtime.launch()
     }
@@ -91,15 +108,42 @@ class ClashService : BaseService() {
     }
 
     override fun onDestroy() {
-        StatusProvider.serviceRunning = false
+        val intentionalStop = userRequestedStop || configFailed
+        val keepAliveEnabled = ServiceStore(this).keepAlive
+
+        if (intentionalStop || !keepAliveEnabled || !keepAliveAttached) {
+            StatusProvider.serviceRunning = false
+            StatusProvider.clashServiceRunning = false
+        } else {
+            // Preserve service_running.lock on unexpected system teardown so keep-alive can recover.
+            StatusProvider.clearServiceRunningKeepBootFlag()
+        }
 
         sendClashStopped(reason)
 
+        if (keepAliveAttached) {
+            keepAliveAttached = false
+
+            if (intentionalStop) {
+                KeepAliveScheduler.onServiceStopped(this)
+            } else {
+                KeepAliveScheduler.onServiceUnexpectedDestroy(this)
+            }
+        }
+
         cancelAndJoinBlocking()
 
-        Log.i("ClashService destroyed: ${reason ?: "successfully"}")
+        Log.i("ClashService destroyed: ${reason ?: "successfully"} (intentional=$intentionalStop)")
 
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+
+        if (keepAliveAttached) {
+            KeepAliveScheduler.onTaskRemoved(this)
+        }
     }
 
     override fun onTrimMemory(level: Int) {

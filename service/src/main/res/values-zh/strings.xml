@@ -16,4 +16,9 @@
     <string name="profile_updating">配置更新中</string>
     <string name="profile_service_status">配置文件服务状态</string>
     <string name="profile_process_result">配置文件处理结果</string>
+    <string name="keep_alive_channel">后台保活</string>
+    <string name="keep_alive_channel_description">后台服务无法自动恢复时的提醒</string>
+    <string name="keep_alive_restart_failed_title">后台保活已中断</string>
+    <string name="keep_alive_restart_failed_text">点击打开 Clash Meta for Android 恢复连接</string>
+    <string name="keep_alive_listener_label">Clash 后台保活锚点（不读取通知）</string>
 </resources>

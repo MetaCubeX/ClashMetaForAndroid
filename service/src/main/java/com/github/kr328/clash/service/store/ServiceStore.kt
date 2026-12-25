@@ -65,4 +65,24 @@ class ServiceStore(context: Context) {
         key = "dynamic_notification",
         defaultValue = true
     )
+
+    var keepAlive by store.boolean(
+        key = "keep_alive",
+        defaultValue = false
+    )
+
+    var keepAliveMode by store.string(
+        key = "keep_alive_mode",
+        defaultValue = ""
+    )
+
+    var keepAliveRestartWindowStart by store.long(
+        key = "keep_alive_restart_window_start",
+        defaultValue = 0L
+    )
+
+    var keepAliveRestartCount by store.int(
+        key = "keep_alive_restart_count",
+        defaultValue = 0
+    )
 }

@@ -15,8 +15,10 @@ import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.util.trafficDownload
 import com.github.kr328.clash.core.util.trafficUpload
+import com.github.kr328.clash.service.ClashService
 import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.StatusProvider
+import com.github.kr328.clash.service.store.ServiceStore
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
@@ -26,6 +28,7 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
     private val builder = NotificationCompat.Builder(service, StaticNotificationModule.CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_logo_service)
         .setOngoing(true)
+        .setLocalOnly(true)
         .setColor(service.getColorCompat(R.color.color_clash))
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
@@ -43,7 +46,12 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
 
     private val notificationManager = NotificationManagerCompat.from(service)
 
-    private fun update() {
+    private var currentTitle: String = "Not Selected"
+    private var lastPostedTitle: String? = null
+    private var lastPostedContent: String? = null
+    private var lastPostedSubText: String? = null
+
+    private fun update(force: Boolean = false) {
         val now = Clash.queryTrafficNow()
         val total = Clash.queryTrafficTotal()
 
@@ -52,19 +60,32 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
         val uploaded = total.trafficUpload()
         val downloaded = total.trafficDownload()
 
+        val contentText = service.getString(
+            R.string.clash_notification_content,
+            "$uploading/s", "$downloading/s"
+        )
+        val subText = service.getString(
+            R.string.clash_notification_content,
+            uploaded, downloaded
+        )
+
+        // Skip redundant notification updates when rendered text is unchanged.
+        if (!force &&
+            currentTitle == lastPostedTitle &&
+            contentText == lastPostedContent &&
+            subText == lastPostedSubText
+        ) {
+            return
+        }
+
+        lastPostedTitle = currentTitle
+        lastPostedContent = contentText
+        lastPostedSubText = subText
+
         val notification = builder
-            .setContentText(
-                service.getString(
-                    R.string.clash_notification_content,
-                    "$uploading/s", "$downloading/s"
-                )
-            )
-            .setSubText(
-                service.getString(
-                    R.string.clash_notification_content,
-                    uploaded, downloaded
-                )
-            )
+            .setContentTitle(currentTitle)
+            .setContentText(contentText)
+            .setSubText(subText)
             .build()
 
         notificationManager.notify(R.id.nf_clash_status, notification)
@@ -82,20 +103,24 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
             addAction(Intents.ACTION_PROFILE_LOADED)
         }
 
-        val ticker = ticker(TimeUnit.SECONDS.toMillis(1))
+        val intervalSeconds = if (service is ClashService && ServiceStore(service).keepAlive) 2L else 1L
+        val ticker = ticker(TimeUnit.SECONDS.toMillis(intervalSeconds))
 
         while (true) {
             select<Unit> {
                 screenToggle.onReceive {
                     when (it.action) {
-                        Intent.ACTION_SCREEN_ON ->
+                        Intent.ACTION_SCREEN_ON -> {
                             shouldUpdate = true
+                            update(force = true)
+                        }
                         Intent.ACTION_SCREEN_OFF ->
                             shouldUpdate = false
                     }
                 }
                 profileLoaded.onReceive {
-                    builder.setContentTitle(StatusProvider.currentProfile ?: "Not selected")
+                    currentTitle = StatusProvider.currentProfile ?: "Not selected"
+                    update(force = true)
                 }
                 if (shouldUpdate) {
                     ticker.onReceive {

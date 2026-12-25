@@ -1,7 +1,11 @@
 package com.github.kr328.clash.design
 
 import android.content.Context
+import android.os.Build
+import android.os.PowerManager
 import android.view.View
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.getSystemService
 import com.github.kr328.clash.design.databinding.DesignSettingsCommonBinding
 import com.github.kr328.clash.design.model.Behavior
 import com.github.kr328.clash.design.model.DarkMode
@@ -20,9 +24,13 @@ class AppSettingsDesign(
     behavior: Behavior,
     running: Boolean,
     onHideIconChange: (hide: Boolean) -> Unit,
+    onKeepAliveChange: (enabled: Boolean) -> Unit,
 ) : Design<AppSettingsDesign.Request>(context) {
     enum class Request {
-        ReCreateAllActivities
+        ReCreateAllActivities,
+        RequestNotificationListenerPermission,
+        RequestIgnoreBatteryOptimization,
+        OpenAppBackgroundSettings,
     }
 
     private val binding = DesignSettingsCommonBinding
@@ -97,6 +105,65 @@ class AppSettingsDesign(
                 summary = R.string.show_traffic_summary
             ) {
                 enabled = !running
+            }
+
+            switch(
+                value = srvStore::keepAlive,
+                icon = R.drawable.ic_baseline_sync,
+                title = R.string.keep_alive,
+                summary = R.string.keep_alive_summary,
+            ) {
+                listener = OnChangedListener {
+                    onKeepAliveChange(srvStore.keepAlive)
+                }
+            }
+
+            val notificationListenerGranted = runCatching {
+                NotificationManagerCompat.getEnabledListenerPackages(context)
+                    .contains(context.packageName)
+            }.getOrDefault(false)
+
+            clickable(
+                title = R.string.notification_listener_anchor,
+                icon = R.drawable.ic_baseline_vpn_lock,
+                summary = if (notificationListenerGranted)
+                    R.string.notification_listener_granted
+                else
+                    R.string.notification_listener_required,
+            ) {
+                clicked {
+                    requests.trySend(Request.RequestNotificationListenerPermission)
+                }
+            }
+
+            val ignoringBatteryOptimizations = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                context.getSystemService<PowerManager>()
+                    ?.isIgnoringBatteryOptimizations(context.packageName) == true
+            } else {
+                true
+            }
+
+            clickable(
+                title = R.string.battery_optimization,
+                icon = R.drawable.ic_baseline_flash_on,
+                summary = if (ignoringBatteryOptimizations)
+                    R.string.battery_optimization_ignored
+                else
+                    R.string.battery_optimization_required,
+            ) {
+                clicked {
+                    requests.trySend(Request.RequestIgnoreBatteryOptimization)
+                }
+            }
+
+            clickable(
+                title = R.string.app_background_settings,
+                icon = R.drawable.ic_baseline_settings,
+                summary = R.string.app_background_settings_summary,
+            ) {
+                clicked {
+                    requests.trySend(Request.OpenAppBackgroundSettings)
+                }
             }
         }
 

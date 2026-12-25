@@ -62,12 +62,20 @@ class StatusProvider : ContentProvider() {
 
         private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
 
-        var serviceRunning: Boolean = false
+        private var _serviceRunning: Boolean = false
+        var serviceRunning: Boolean
+            get() = _serviceRunning
             set(value) {
-                field = value
+                _serviceRunning = value
 
                 shouldStartClashOnBoot = value
             }
+        var clashServiceRunning: Boolean = false
+
+        fun clearServiceRunningKeepBootFlag() {
+            _serviceRunning = false
+            clashServiceRunning = false
+        }
         var shouldStartClashOnBoot: Boolean
             get() = Global.application.filesDir.resolve(CLASH_SERVICE_RUNNING_FILE).exists()
             set(value) {
