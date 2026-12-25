@@ -68,8 +68,17 @@ class ProxyPageAdapter(
 
         val toolbarHeight = config.context.getPixels(R.dimen.toolbar_height)
         val tabHeight = config.context.getPixels(R.dimen.tab_layout_height)
+        val topPadding = if (config.proxyLine == 1) 0 else config.context.getPixels(R.dimen.proxy_layout_padding)
+        val horizontalPadding = if (config.proxyLine == 1) 0 else config.context.getPixels(R.dimen.proxy_list_horizontal_padding)
+        val bottomPadding = config.context.getPixels(R.dimen.proxy_list_bottom_padding)
 
-        holder.recyclerView.bindInsets(surface, toolbarHeight + tabHeight)
+        holder.recyclerView.bindInsets(
+            surface,
+            top = toolbarHeight + tabHeight + topPadding,
+            bottom = bottomPadding,
+            start = horizontalPadding,
+            end = horizontalPadding,
+        )
         holder.recyclerView.addScrolledToBottomObserver { view, bottom ->
             val position = view.position
             val state = states[position]

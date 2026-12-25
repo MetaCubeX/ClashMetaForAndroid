@@ -16,11 +16,14 @@ class ProxyViewState(
     var title: String = ""
     var subtitle: String = ""
     var delayText: String = ""
+    var delayValue: Int = -1
+    var selected: Boolean = false
     var background: Int = config.unselectedBackground
     var controls: Int = config.unselectedControl
+    var subtitleControl: Int = config.unselectedSubtitleControl
+    var delayControl: Int = config.unselectedSubtitleControl
 
     private var delay: Int = Int.MIN_VALUE
-    private var selected: Boolean = false
     private var parentNow: String = ""
     private var linkNow: String? = null
 
@@ -39,10 +42,11 @@ class ProxyViewState(
                 if (linkNow !== link.now) {
                     linkNow = link.now
 
-                    subtitle = "%s(%s)".format(
-                        proxy.type,
-                        link.now.ifEmpty { "*" }
-                    )
+                    subtitle = if (link.now.isEmpty()) {
+                        proxy.type
+                    } else {
+                        "%s · %s".format(proxy.type, link.now)
+                    }
                 }
             }
         } else {
@@ -52,7 +56,13 @@ class ProxyViewState(
 
         if (delay != proxy.delay) {
             delay = proxy.delay
-            delayText = if (proxy.delay in 0..Short.MAX_VALUE) proxy.delay.toString() else ""
+            if (proxy.delay in 0..Short.MAX_VALUE) {
+                delayValue = proxy.delay
+                delayText = "${proxy.delay}ms"
+            } else {
+                delayValue = -1
+                delayText = ""
+            }
         }
 
         if (parentNow !== parent.now) {
@@ -60,7 +70,20 @@ class ProxyViewState(
             selected = proxy.name == parent.now
         }
 
-        controls = if (selected) config.selectedControl else config.unselectedControl
+        if (selected) {
+            controls = config.selectedControl
+            subtitleControl = config.selectedSubtitleControl
+            delayControl = config.selectedDelayControl
+        } else {
+            controls = config.unselectedControl
+            subtitleControl = config.unselectedSubtitleControl
+            delayControl = when {
+                delayValue < 0 -> config.unselectedSubtitleControl
+                delayValue < 150 -> config.delayFastColor
+                delayValue <= 400 -> config.delayMediumColor
+                else -> config.delaySlowColor
+            }
+        }
 
         if (snap) {
             background = if (selected) config.selectedBackground else config.unselectedBackground

@@ -64,15 +64,20 @@
     <dimen name="main_top_banner_height">90dp</dimen>
 
     <!--  Proxy Design -->
-    <dimen name="proxy_layout_padding">3dp</dimen>
-    <dimen name="proxy_content_padding">15dp</dimen>
-    <dimen name="proxy_content_padding_grid3">12dp</dimen>
-    <dimen name="proxy_text_margin">10dp</dimen>
-    <dimen name="proxy_text_margin_grid3">5dp</dimen>
-    <dimen name="proxy_text_size">12sp</dimen>
-    <dimen name="proxy_text_size_grid3">11sp</dimen>
-    <dimen name="proxy_card_radius">5dp</dimen>
+    <dimen name="proxy_layout_padding">4dp</dimen>
+    <dimen name="proxy_layout_padding_grid3">3dp</dimen>
+    <dimen name="proxy_content_padding">11dp</dimen>
+    <dimen name="proxy_content_padding_grid3">8dp</dimen>
+    <dimen name="proxy_text_margin">6dp</dimen>
+    <dimen name="proxy_text_margin_grid3">4dp</dimen>
+    <dimen name="proxy_text_size">12.5sp</dimen>
+    <dimen name="proxy_text_size_grid3">11.5sp</dimen>
+    <dimen name="proxy_subtitle_text_size">10.5sp</dimen>
+    <dimen name="proxy_subtitle_text_size_grid3">9.5sp</dimen>
+    <dimen name="proxy_card_radius">10dp</dimen>
     <dimen name="proxy_card_offset">0dp</dimen>
+    <dimen name="proxy_list_horizontal_padding">6dp</dimen>
+    <dimen name="proxy_list_bottom_padding">80dp</dimen>
 
     <!-- Properties Design -->
     <dimen name="properties_element_margin_vertical">2.5dp</dimen>

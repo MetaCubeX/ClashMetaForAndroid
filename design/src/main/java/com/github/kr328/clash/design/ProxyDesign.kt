@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.view.View
 import android.widget.Toast
-import androidx.core.graphics.ColorUtils
 import androidx.viewpager2.widget.ViewPager2
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.TunnelState
@@ -111,12 +110,9 @@ class ProxyDesign(
             binding.pagesView.visibility = View.GONE
             binding.urlTestFloatView.visibility = View.GONE
         } else {
-            val translucentBg = ColorUtils.setAlphaComponent(
-                context.resolveThemedColor(android.R.attr.windowBackground),
-                245
-            )
-            binding.tabLayoutView.setBackgroundColor(translucentBg)
-            binding.elevationView.setBackgroundColor(translucentBg)
+            val headerBg = context.resolveThemedColor(android.R.attr.windowBackground)
+            binding.tabLayoutView.setBackgroundColor(headerBg)
+            binding.elevationView.setBackgroundColor(headerBg)
 
             binding.urlTestFloatView.supportImageTintList = ColorStateList.valueOf(
                 context.resolveThemedColor(com.google.android.material.R.attr.colorOnPrimary)

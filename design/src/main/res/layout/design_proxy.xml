@@ -103,7 +103,11 @@
                 android:layout_height="@dimen/tab_layout_height"
                 android:background="?android:windowBackground"
                 app:tabBackground="@android:color/transparent"
-                app:tabMode="scrollable" />
+                app:tabMinWidth="0dp"
+                app:tabMode="scrollable"
+                app:tabPaddingEnd="14dp"
+                app:tabPaddingStart="14dp"
+                app:tabTextAppearance="@style/TextAppearance.ProxyTab" />
 
             <View
                 android:id="@+id/elevation_view"
