@@ -186,6 +186,10 @@ func FetchAndValid(
 		return err
 	}
 
+	// Distinct health checks can share a download and a cache file.
+	// Retry a failed shared download once, after processing the other files.
+	type download struct{ url, path string }
+	failed := make(map[download]bool) // true once another provider needs the same file
 	forEachProviders(rawCfg, func(index int, total int, name string, provider map[string]any, prefix string) {
 		bytes, _ := json.Marshal(&Status{
 			Action:      "FetchProviders",
@@ -235,8 +239,30 @@ func FetchAndValid(
 			}
 		}
 
-		_, _ = fetch(url, ps)
+		if prefix != PROXIES || (url.Scheme != "https" && url.Scheme != "http") {
+			_, _ = fetch(url, ps)
+			return
+		}
+		key := download{us, ps}
+		if _, seen := failed[key]; seen {
+			failed[key] = true
+			return
+		}
+		if _, err := fetch(url, ps); err != nil {
+			failed[key] = false
+		}
 	})
+
+	for key, shared := range failed {
+		if !shared {
+			continue
+		}
+		if _, err := os.Stat(key.path); os.IsNotExist(err) {
+			if url, err := U.Parse(key.url); err == nil {
+				_, _ = fetch(url, key.path)
+			}
+		}
+	}
 
 	bytes, _ := json.Marshal(&Status{
 		Action:      "Verifying",
