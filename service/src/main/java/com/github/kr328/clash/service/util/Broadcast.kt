@@ -13,8 +13,9 @@ fun Context.sendBroadcastSelf(intent: Intent) {
     )
 }
 
-fun Context.sendProfileChanged(uuid: UUID) {
+fun Context.sendProfileChanged(uuid: UUID, sameBundle: Boolean = false) {
     val intent = Intent(Intents.ACTION_PROFILE_CHANGED)
+        .putExtra(EXTRA_SAME_BUNDLE, sameBundle)
         .putExtra(Intents.EXTRA_UUID, uuid.toString())
 
     sendBroadcastSelf(intent)
