@@ -4,7 +4,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.view.VerticalScrollableHost
 
 class ProxyPageFactory(private val config: ProxyViewConfig) {
@@ -14,7 +13,7 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
     ) : RecyclerView.ViewHolder(root)
 
     private val childrenPool = RecyclerView.RecycledViewPool().apply {
-        setMaxRecycledViews(0, 48)
+        setMaxRecycledViews(0, 64)
     }
 
     fun clearPool() {
@@ -22,12 +21,13 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
     }
 
     fun newInstance(): Holder {
+        // Parent CoordinatorLayout already draws opaque windowBackground; skipping a second
+        // full-screen background here removes 1 full-screen GPU overdraw pass per frame.
         val root = VerticalScrollableHost(config.context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(config.context.resolveThemedColor(android.R.attr.windowBackground))
         }
 
         val recyclerView = RecyclerView(config.context).apply {
@@ -43,6 +43,11 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
             layoutManager = GridLayoutManager(config.context, 6).apply {
                 initialPrefetchItemCount = 12
                 spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    init {
+                        isSpanIndexCacheEnabled = true
+                        isSpanGroupIndexCacheEnabled = true
+                    }
+
                     override fun getSpanSize(position: Int): Int {
                         return when (config.proxyLine) {
                             1 -> 6
@@ -55,6 +60,7 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
             }
 
             setRecycledViewPool(childrenPool)
+            setItemViewCacheSize(12)
             setHasFixedSize(true)
             itemAnimator = null
 

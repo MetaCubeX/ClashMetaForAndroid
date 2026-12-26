@@ -4,8 +4,6 @@ import android.graphics.Color
 import android.os.SystemClock
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.design.model.ProxyState
-import kotlin.math.absoluteValue
-import kotlin.math.max
 
 class ProxyViewState(
     val config: ProxyViewConfig,
@@ -23,53 +21,145 @@ class ProxyViewState(
     var subtitleControl: Int = config.unselectedSubtitleControl
     var delayControl: Int = config.unselectedSubtitleControl
 
+    // Per-proxy cached text shaping results so recycled ProxyViews skip HarfBuzz JNI calls on fling.
+    internal var layoutWidth: Int = -1
+    internal var layoutProxyLine: Int = -1
+    internal var layoutTitleSize: Float = -1f
+    internal var layoutSubtitleSize: Float = -1f
+    internal var layoutTitle: String? = null
+    internal var layoutSubtitle: String? = null
+    internal var layoutDelayText: String? = null
+    internal var titleLine1: String = ""
+    internal var titleLine2: String = ""
+    internal var subLine1: String = ""
+    internal var subLine2: String = ""
+    internal var cachedDelayWidth: Float = 0f
+
+    private var initialized: Boolean = false
     private var delay: Int = Int.MIN_VALUE
-    private var parentNow: String = ""
+    private var parentNow: String? = null
     private var linkNow: String? = null
 
-    private var lastFrameTime = SystemClock.uptimeMillis()
+    private var animating: Boolean = false
+    private var animStartTime: Long = 0L
+    private var animStartColor: Int = background
+    private var animTargetColor: Int = background
 
     fun update(snap: Boolean): Boolean {
-        val frameTime = SystemClock.uptimeMillis()
-        var invalidate = false
+        val currentParentNow = parent.now
+        val currentLinkNow = link?.now
+        val currentDelay = proxy.delay
 
-        if (proxy.isGroup) {
-            title = proxy.name
-
-            if (link == null) {
-                subtitle = proxy.type
-            } else {
-                if (linkNow !== link.now) {
-                    linkNow = link.now
-
-                    subtitle = if (link.now.isEmpty()) {
-                        proxy.type
-                    } else {
-                        "%s · %s".format(proxy.type, compactTargetName(proxy.name, link.now))
-                    }
-                }
-            }
-        } else {
-            title = proxy.title
-            subtitle = proxy.subtitle
+        // Ultra-fast idle path during 120Hz scrolling: 0 syscalls, 0 allocations when nothing changed.
+        if (initialized && !snap && !animating &&
+            parentNow === currentParentNow &&
+            delay == currentDelay &&
+            linkNow === currentLinkNow
+        ) {
+            return false
         }
 
-        if (delay != proxy.delay) {
-            delay = proxy.delay
-            if (proxy.delay in 0..Short.MAX_VALUE) {
-                delayValue = proxy.delay
-                delayText = "${proxy.delay}ms"
+        if (!initialized) {
+            initialized = true
+            if (proxy.isGroup) {
+                title = proxy.name
+                if (link == null) {
+                    subtitle = proxy.type
+                }
+            } else {
+                title = proxy.title
+                subtitle = proxy.subtitle
+            }
+        }
+
+        if (proxy.isGroup && link != null && linkNow !== currentLinkNow) {
+            linkNow = currentLinkNow
+            subtitle = if (currentLinkNow.isNullOrEmpty()) {
+                proxy.type
+            } else {
+                "${proxy.type} · ${compactTargetName(proxy.name, currentLinkNow)}"
+            }
+        }
+
+        if (delay != currentDelay) {
+            delay = currentDelay
+            if (currentDelay in 0..Short.MAX_VALUE) {
+                delayValue = currentDelay
+                delayText = "${currentDelay}ms"
             } else {
                 delayValue = -1
                 delayText = ""
             }
+            updateDelayControl()
         }
 
-        if (parentNow !== parent.now) {
-            parentNow = parent.now
-            selected = proxy.name == parent.now
+        if (parentNow !== currentParentNow) {
+            parentNow = currentParentNow
+            val newSelected = proxy.name == currentParentNow
+            if (selected != newSelected || !animating) {
+                selected = newSelected
+                updateControls()
+            }
+        } else if (snap) {
+            updateControls()
         }
 
+        val target = if (selected) config.selectedBackground else config.unselectedBackground
+
+        if (snap) {
+            background = target
+            animTargetColor = target
+            animStartColor = target
+            animating = false
+            return false
+        }
+
+        if (background == target) {
+            animating = false
+            return false
+        }
+
+        val now = SystemClock.uptimeMillis()
+        if (!animating || animTargetColor != target) {
+            animating = true
+            animStartTime = now
+            animStartColor = background
+            animTargetColor = target
+        }
+
+        val elapsed = now - animStartTime
+        if (elapsed >= ANIM_DURATION_MS) {
+            background = target
+            animating = false
+            return false
+        }
+
+        val t = (elapsed.toFloat() / ANIM_DURATION_MS).coerceIn(0f, 1f)
+        // EaseOutCubic for crisp, responsive 120Hz selection feedback.
+        val inv = 1f - t
+        val eased = 1f - inv * inv * inv
+
+        val sa = Color.alpha(animStartColor)
+        val sr = Color.red(animStartColor)
+        val sg = Color.green(animStartColor)
+        val sb = Color.blue(animStartColor)
+
+        val ta = Color.alpha(target)
+        val tr = Color.red(target)
+        val tg = Color.green(target)
+        val tb = Color.blue(target)
+
+        background = Color.argb(
+            (sa + (ta - sa) * eased + 0.5f).toInt(),
+            (sr + (tr - sr) * eased + 0.5f).toInt(),
+            (sg + (tg - sg) * eased + 0.5f).toInt(),
+            (sb + (tb - sb) * eased + 0.5f).toInt()
+        )
+
+        return true
+    }
+
+    private fun updateControls() {
         if (selected) {
             controls = config.selectedControl
             subtitleControl = config.selectedSubtitleControl
@@ -77,6 +167,14 @@ class ProxyViewState(
         } else {
             controls = config.unselectedControl
             subtitleControl = config.unselectedSubtitleControl
+            updateDelayControl()
+        }
+    }
+
+    private fun updateDelayControl() {
+        if (selected) {
+            delayControl = config.selectedDelayControl
+        } else {
             delayControl = when {
                 delayValue < 0 -> config.unselectedSubtitleControl
                 delayValue < 150 -> config.delayFastColor
@@ -84,65 +182,10 @@ class ProxyViewState(
                 else -> config.delaySlowColor
             }
         }
-
-        if (snap) {
-            background = if (selected) config.selectedBackground else config.unselectedBackground
-        } else {
-            val target = if (selected) config.selectedBackground else config.unselectedBackground
-
-            if (background != target) {
-                val sa = Color.alpha(background)
-                val sr = Color.red(background)
-                val sg = Color.green(background)
-                val sb = Color.blue(background)
-
-                val ta = Color.alpha(target)
-                val tr = Color.red(target)
-                val tg = Color.green(target)
-                val tb = Color.blue(target)
-
-                val da = ta - sa
-                val dr = tr - sr
-                val dg = tg - sg
-                val db = tb - sb
-
-                val max = max(
-                    da.absoluteValue,
-                    max(
-                        dr.absoluteValue,
-                        max(
-                            dg.absoluteValue,
-                            db.absoluteValue
-                        )
-                    )
-                )
-
-                val frameOffset = frameTime - lastFrameTime
-
-                val colorOffset = (frameOffset / max.toFloat().coerceAtLeast(0.001f))
-                    .coerceIn(0.0f, 1.0f)
-
-                background = if (colorOffset > 0.999f) {
-                    target
-                } else {
-                    Color.argb(
-                        (sa + da * colorOffset).toInt(),
-                        (sr + dr * colorOffset).toInt(),
-                        (sg + dg * colorOffset).toInt(),
-                        (sb + db * colorOffset).toInt()
-                    )
-                }
-
-                invalidate = true
-            }
-        }
-
-        lastFrameTime = frameTime
-
-        return invalidate
     }
 
     companion object {
+        private const val ANIM_DURATION_MS = 160L
         private val TOKEN_SEPARATORS = charArrayOf('-', ' ', '|', '/', '_')
         private val TRIM_SEPARATORS = charArrayOf('-', ' ', '|', '/', '_', '·', '(', ')')
 

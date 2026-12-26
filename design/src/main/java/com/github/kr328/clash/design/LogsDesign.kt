@@ -2,6 +2,7 @@ package com.github.kr328.clash.design
 
 import android.content.Context
 import android.view.View
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.design.adapter.LogFileAdapter
 import com.github.kr328.clash.design.databinding.DesignLogsBinding
 import com.github.kr328.clash.design.model.LogFile
@@ -52,6 +53,10 @@ class LogsDesign(context: Context) : Design<LogsDesign.Request>(context) {
 
         binding.activityBarLayout.applyFrom(context)
 
-        binding.recyclerList.applyLinearAdapter(context, adapter)
+        binding.recyclerList.also {
+            it.applyLinearAdapter(context, adapter)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+        }
     }
 }

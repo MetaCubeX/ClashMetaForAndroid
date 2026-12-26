@@ -5,9 +5,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import com.github.kr328.clash.common.Global
 import com.github.kr328.clash.common.compat.registerReceiverCompat
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.*
 
 class Broadcasts(private val context: Application) {
@@ -30,45 +34,46 @@ class Broadcasts(private val context: Application) {
             if (intent?.`package` != context?.packageName)
                 return
 
+            val snapshot = receivers.toList()
             when (intent?.action) {
                 Intents.ACTION_SERVICE_RECREATED -> {
                     clashRunning = false
 
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onServiceRecreated()
                     }
                 }
                 Intents.ACTION_CLASH_STARTED -> {
                     clashRunning = true
 
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onStarted()
                     }
                 }
                 Intents.ACTION_CLASH_STOPPED -> {
                     clashRunning = false
 
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onStopped(intent.getStringExtra(Intents.EXTRA_STOP_REASON))
                     }
                 }
                 Intents.ACTION_PROFILE_CHANGED ->
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onProfileChanged()
                     }
                 Intents.ACTION_PROFILE_UPDATE_COMPLETED ->
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onProfileUpdateCompleted(
                             UUID.fromString(intent.getStringExtra(Intents.EXTRA_UUID)))
                     }
                 Intents.ACTION_PROFILE_UPDATE_FAILED ->
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onProfileUpdateFailed(
                             UUID.fromString(intent.getStringExtra(Intents.EXTRA_UUID)),
                             intent.getStringExtra(Intents.EXTRA_FAIL_REASON))
                     }
                 Intents.ACTION_PROFILE_LOADED -> {
-                    receivers.forEach {
+                    snapshot.forEach {
                         it.onProfileLoaded()
                     }
                 }
@@ -100,7 +105,22 @@ class Broadcasts(private val context: Application) {
             })
 
             registered = true
-            clashRunning = StatusClient(context).currentProfile() != null
+            // Refresh service status off the main thread to avoid blocking app launch/resume
+            // with a synchronous cross-process ContentProvider Binder IPC.
+            Global.launch(Dispatchers.IO) {
+                val running = StatusClient(context).currentProfile() != null
+                withContext(Dispatchers.Main.immediate) {
+                    if (registered && clashRunning != running) {
+                        clashRunning = running
+                        val snapshot = receivers.toList()
+                        if (running) {
+                            snapshot.forEach { it.onStarted() }
+                        } else {
+                            snapshot.forEach { it.onStopped(null) }
+                        }
+                    }
+                }
+            }
         } catch (e: Exception) {
             Log.w("Register global receiver: $e", e)
         }
@@ -114,7 +134,6 @@ class Broadcasts(private val context: Application) {
             context.unregisterReceiver(broadcastReceiver)
 
             registered = false
-            clashRunning = false
         } catch (e: Exception) {
             Log.w("Unregister global receiver: $e", e)
         }

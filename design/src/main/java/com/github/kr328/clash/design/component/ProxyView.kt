@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.os.Build
 import android.view.View
 import android.view.ViewOutlineProvider
 import com.github.kr328.clash.common.compat.getDrawableCompat
@@ -36,23 +35,10 @@ class ProxyView(
     private var cachedMeasureSubtitleSize: Float = -1f
     private var cachedTitleLineHeight: Float = 0f
     private var cachedTitleAscent: Float = 0f
+    private var cachedTitleEllipsisWidth: Float = 0f
     private var cachedSubtitleLineHeight: Float = 0f
     private var cachedSubtitleAscent: Float = 0f
-
-    // Cached text shaping results to avoid repeated HarfBuzz breakText/measureText per draw frame.
-    private var layoutWidth: Int = -1
-    private var layoutProxyLine: Int = -1
-    private var layoutTitleSize: Float = -1f
-    private var layoutSubtitleSize: Float = -1f
-    private var layoutTitle: String? = null
-    private var layoutSubtitle: String? = null
-    private var layoutDelayText: String? = null
-
-    private var titleLine1: String = ""
-    private var titleLine2: String = ""
-    private var subLine1: String = ""
-    private var subLine2: String = ""
-    private var cachedDelayWidth: Float = 0f
+    private var cachedSubtitleEllipsisWidth: Float = 0f
 
     private var appliedProxyLine: Int = -1
 
@@ -77,11 +63,8 @@ class ProxyView(
             }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            outlineAmbientShadowColor = defaultConfig.shadow
-            outlineSpotShadowColor = defaultConfig.shadow
-        }
-
+        // Flat bordered cards avoid 16-21 per-frame HWUI shadow meshes during 120Hz grid scrolling.
+        elevation = 0f
         applyCardMode(defaultConfig)
     }
 
@@ -100,13 +83,7 @@ class ProxyView(
         if (appliedProxyLine == line) return
         appliedProxyLine = line
 
-        if (line == 1) {
-            clipToOutline = false
-            elevation = 0f
-        } else {
-            clipToOutline = true
-            elevation = cfg.cardElevation
-        }
+        clipToOutline = line != 1
         invalidateOutline()
     }
 
@@ -119,6 +96,7 @@ class ProxyView(
             titlePaint.getFontMetrics(titleFm)
             cachedTitleAscent = titleFm.ascent
             cachedTitleLineHeight = titleFm.descent - titleFm.ascent
+            cachedTitleEllipsisWidth = titlePaint.measureText(ELLIPSIS)
         }
         if (cachedMeasureSubtitleSize != subSize) {
             cachedMeasureSubtitleSize = subSize
@@ -127,6 +105,7 @@ class ProxyView(
             subtitlePaint.getFontMetrics(subtitleFm)
             cachedSubtitleAscent = subtitleFm.ascent
             cachedSubtitleLineHeight = subtitleFm.descent - subtitleFm.ascent
+            cachedSubtitleEllipsisWidth = subtitlePaint.measureText(ELLIPSIS)
         }
     }
 
@@ -138,7 +117,9 @@ class ProxyView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val state = state ?: return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val cfg = state.config
-        applyCardMode(cfg)
+        if (appliedProxyLine != cfg.proxyLine) {
+            applyCardMode(cfg)
+        }
         ensureFontMetrics(cfg)
 
         val width = when (MeasureSpec.getMode(widthMeasureSpec)) {
@@ -180,7 +161,9 @@ class ProxyView(
     override fun draw(canvas: Canvas) {
         val state = state ?: return super.draw(canvas)
         val cfg = state.config
-        applyCardMode(cfg)
+        if (appliedProxyLine != cfg.proxyLine) {
+            applyCardMode(cfg)
+        }
 
         if (state.update(false)) {
             postInvalidateOnAnimation()
@@ -230,12 +213,16 @@ class ProxyView(
         super.draw(canvas)
     }
 
-    private fun fitWithEllipsis(text: String, paint: Paint, maxWidth: Float): String {
+    private fun fitWithEllipsis(
+        text: String,
+        paint: Paint,
+        maxWidth: Float,
+        ellipsisWidth: Float,
+    ): String {
         if (text.isEmpty() || maxWidth <= 0f) return ""
         val fullCount = paint.breakText(text, true, maxWidth, null)
         if (fullCount >= text.length) return text
 
-        val ellipsisWidth = paint.measureText(ELLIPSIS)
         val avail = (maxWidth - ellipsisWidth).coerceAtLeast(0f)
         val cut = paint.breakText(text, true, avail, null)
         return if (cut <= 0) ELLIPSIS else text.substring(0, cut).trimEnd() + ELLIPSIS
@@ -262,24 +249,6 @@ class ProxyView(
         return maxFit
     }
 
-    private fun wrapTwoLines(
-        text: String,
-        paint: Paint,
-        firstLineMaxWidth: Float,
-        secondLineMaxWidth: Float,
-    ): Pair<String, String> {
-        if (text.isEmpty() || firstLineMaxWidth <= 0f) return "" to ""
-        val firstFit = paint.breakText(text, true, firstLineMaxWidth, null)
-        if (firstFit >= text.length) {
-            return text to ""
-        }
-        val split = findSmartBreak(text, firstFit)
-        val line1 = text.substring(0, split).trimEnd()
-        val remainder = text.substring(split).trimStart()
-        val line2 = fitWithEllipsis(remainder, paint, secondLineMaxWidth)
-        return line1 to line2
-    }
-
     private fun ensureTextLayout(state: ProxyViewState, viewWidth: Int) {
         val cfg = state.config
         ensureFontMetrics(cfg)
@@ -291,54 +260,67 @@ class ProxyView(
         val subtitle = state.subtitle
         val delayText = state.delayText
 
-        if (layoutWidth == viewWidth &&
-            layoutProxyLine == proxyLine &&
-            layoutTitleSize == titleSize &&
-            layoutSubtitleSize == subSize &&
-            layoutTitle == title &&
-            layoutSubtitle == subtitle &&
-            layoutDelayText == delayText
+        // Fast hit on per-proxy cached layout — zero HarfBuzz JNI shaping calls when views recycle.
+        if (state.layoutWidth == viewWidth &&
+            state.layoutProxyLine == proxyLine &&
+            state.layoutTitleSize == titleSize &&
+            state.layoutSubtitleSize == subSize &&
+            state.layoutTitle == title &&
+            state.layoutSubtitle == subtitle &&
+            state.layoutDelayText == delayText
         ) {
             return
         }
 
-        layoutWidth = viewWidth
-        layoutProxyLine = proxyLine
-        layoutTitleSize = titleSize
-        layoutSubtitleSize = subSize
-        layoutTitle = title
-        layoutSubtitle = subtitle
-        layoutDelayText = delayText
+        state.layoutWidth = viewWidth
+        state.layoutProxyLine = proxyLine
+        state.layoutTitleSize = titleSize
+        state.layoutSubtitleSize = subSize
+        state.layoutTitle = title
+        state.layoutSubtitle = subtitle
+        state.layoutDelayText = delayText
 
         val availableWidth = (viewWidth - cfg.layoutPadding * 2f - cfg.contentPadding * 2f)
             .coerceAtLeast(0f)
 
-        cachedDelayWidth = if (delayText.isEmpty()) 0f else delayPaint.measureText(delayText)
-        val delayReserve = if (cachedDelayWidth > 0f) cachedDelayWidth + cfg.textMargin else 0f
+        val delayW = if (delayText.isEmpty()) 0f else delayPaint.measureText(delayText)
+        state.cachedDelayWidth = delayW
+        val delayReserve = if (delayW > 0f) delayW + cfg.textMargin else 0f
         val footerTextWidth = (availableWidth - delayReserve).coerceAtLeast(0f)
 
         if (proxyLine == 1) {
-            // Single-column list: full width minus delay on the right, 1 line each (with ellipsis only if extreme).
-            titleLine1 = fitWithEllipsis(title, titlePaint, footerTextWidth)
-            titleLine2 = ""
-            subLine1 = fitWithEllipsis(subtitle, subtitlePaint, footerTextWidth)
-            subLine2 = ""
+            state.titleLine1 = fitWithEllipsis(title, titlePaint, footerTextWidth, cachedTitleEllipsisWidth)
+            state.titleLine2 = ""
+            state.subLine1 = fitWithEllipsis(subtitle, subtitlePaint, footerTextWidth, cachedSubtitleEllipsisWidth)
+            state.subLine2 = ""
             return
         }
 
         // Grid cards (2-col / 3-col): title owns 100% of card width and wraps up to 2 clean lines.
-        val (t1, t2) = wrapTwoLines(title, titlePaint, availableWidth, availableWidth)
-        titleLine1 = t1
-        titleLine2 = t2
+        if (title.isEmpty() || availableWidth <= 0f) {
+            state.titleLine1 = ""
+            state.titleLine2 = ""
+        } else {
+            val firstFit = titlePaint.breakText(title, true, availableWidth, null)
+            if (firstFit >= title.length) {
+                state.titleLine1 = title
+                state.titleLine2 = ""
+            } else {
+                val split = findSmartBreak(title, firstFit)
+                state.titleLine1 = title.substring(0, split).trimEnd()
+                val remainder = title.substring(split).trimStart()
+                state.titleLine2 = fitWithEllipsis(remainder, titlePaint, availableWidth, cachedTitleEllipsisWidth)
+            }
+        }
 
         // Subtitle shares the bottom baseline with delay; if too wide for 1 line beside delay,
         // expand cleanly to 2 lines (preferring a semantic split on " · " for group targets).
-        if (subtitle.isEmpty()) {
-            subLine1 = ""
-            subLine2 = ""
+        if (subtitle.isEmpty() || availableWidth <= 0f) {
+            state.subLine1 = ""
+            state.subLine2 = ""
         } else if (subtitlePaint.measureText(subtitle) <= footerTextWidth) {
-            subLine1 = subtitle
-            subLine2 = ""
+            state.subLine1 = subtitle
+            state.subLine2 = ""
         } else {
             val sepIdx = subtitle.indexOf(" · ")
             if (sepIdx > 0) {
@@ -347,14 +329,21 @@ class ProxyView(
                 if (subtitlePaint.measureText(head) <= availableWidth &&
                     subtitlePaint.measureText(tail) <= footerTextWidth
                 ) {
-                    subLine1 = head
-                    subLine2 = tail
+                    state.subLine1 = head
+                    state.subLine2 = tail
                     return
                 }
             }
-            val (s1, s2) = wrapTwoLines(subtitle, subtitlePaint, availableWidth, footerTextWidth)
-            subLine1 = s1
-            subLine2 = s2
+            val firstFit = subtitlePaint.breakText(subtitle, true, availableWidth, null)
+            if (firstFit >= subtitle.length) {
+                state.subLine1 = subtitle
+                state.subLine2 = ""
+            } else {
+                val split = findSmartBreak(subtitle, firstFit)
+                state.subLine1 = subtitle.substring(0, split).trimEnd()
+                val remainder = subtitle.substring(split).trimStart()
+                state.subLine2 = fitWithEllipsis(remainder, subtitlePaint, footerTextWidth, cachedSubtitleEllipsisWidth)
+            }
         }
     }
 
@@ -371,6 +360,12 @@ class ProxyView(
         val pad = cfg.layoutPadding
         val textX = pad + cfg.contentPadding
 
+        val t1 = state.titleLine1
+        val t2 = state.titleLine2
+        val s1 = state.subLine1
+        val s2 = state.subLine2
+        val delayW = state.cachedDelayWidth
+
         titlePaint.color = state.controls
         subtitlePaint.color = state.subtitleControl
         delayPaint.color = state.delayControl
@@ -378,23 +373,23 @@ class ProxyView(
         if (cfg.proxyLine == 1) {
             val totalTextH = cachedTitleLineHeight + cfg.zoneMinGap * 1.5f + cachedSubtitleLineHeight
             val topY = (heightF - totalTextH) / 2f
-            if (titleLine1.isNotEmpty()) {
-                canvas.drawText(titleLine1, textX, topY - cachedTitleAscent, titlePaint)
+            if (t1.isNotEmpty()) {
+                canvas.drawText(t1, textX, topY - cachedTitleAscent, titlePaint)
             }
-            if (subLine1.isNotEmpty()) {
+            if (s1.isNotEmpty()) {
                 val subTop = topY + cachedTitleLineHeight + cfg.zoneMinGap * 1.5f
-                canvas.drawText(subLine1, textX, subTop - cachedSubtitleAscent, subtitlePaint)
+                canvas.drawText(s1, textX, subTop - cachedSubtitleAscent, subtitlePaint)
             }
-            if (cachedDelayWidth > 0f) {
-                val delayX = widthF - pad - cfg.contentPadding - cachedDelayWidth
+            if (delayW > 0f) {
+                val delayX = widthF - pad - cfg.contentPadding - delayW
                 val delayBaseline = heightF / 2f - (subtitleFm.ascent + subtitleFm.descent) / 2f
                 canvas.drawText(state.delayText, delayX, delayBaseline, delayPaint)
             }
             return
         }
 
-        val titleLines = (if (titleLine1.isNotEmpty()) 1 else 0) + (if (titleLine2.isNotEmpty()) 1 else 0)
-        val subLines = (if (subLine1.isNotEmpty()) 1 else 0) + (if (subLine2.isNotEmpty()) 1 else 0)
+        val titleLines = (if (t1.isNotEmpty()) 1 else 0) + (if (t2.isNotEmpty()) 1 else 0)
+        val subLines = (if (s1.isNotEmpty()) 1 else 0) + (if (s2.isNotEmpty()) 1 else 0)
         val totalLines = titleLines + subLines
 
         val verticalPad = when {
@@ -407,28 +402,28 @@ class ProxyView(
         val innerBottom = heightF - pad - verticalPad
 
         // Draw title lines anchored from the top of the card.
-        if (titleLine1.isNotEmpty()) {
+        if (t1.isNotEmpty()) {
             val y1 = innerTop - cachedTitleAscent
-            canvas.drawText(titleLine1, textX, y1, titlePaint)
-            if (titleLine2.isNotEmpty()) {
+            canvas.drawText(t1, textX, y1, titlePaint)
+            if (t2.isNotEmpty()) {
                 val y2 = innerTop + cachedTitleLineHeight - cachedTitleAscent
-                canvas.drawText(titleLine2, textX, y2, titlePaint)
+                canvas.drawText(t2, textX, y2, titlePaint)
             }
         }
 
         // Draw subtitle lines anchored to the bottom of the card.
         val bottomBaseline = innerBottom - cachedSubtitleLineHeight - cachedSubtitleAscent
-        if (subLine2.isNotEmpty()) {
+        if (s2.isNotEmpty()) {
             val subY1 = innerBottom - cachedSubtitleLineHeight * 2f - cachedSubtitleAscent
-            canvas.drawText(subLine1, textX, subY1, subtitlePaint)
-            canvas.drawText(subLine2, textX, bottomBaseline, subtitlePaint)
-        } else if (subLine1.isNotEmpty()) {
-            canvas.drawText(subLine1, textX, bottomBaseline, subtitlePaint)
+            canvas.drawText(s1, textX, subY1, subtitlePaint)
+            canvas.drawText(s2, textX, bottomBaseline, subtitlePaint)
+        } else if (s1.isNotEmpty()) {
+            canvas.drawText(s1, textX, bottomBaseline, subtitlePaint)
         }
 
         // Draw color-coded delay badge flush-right on the bottom baseline.
-        if (cachedDelayWidth > 0f) {
-            val delayX = widthF - pad - cfg.contentPadding - cachedDelayWidth
+        if (delayW > 0f) {
+            val delayX = widthF - pad - cfg.contentPadding - delayW
             canvas.drawText(state.delayText, delayX, bottomBaseline, delayPaint)
         }
     }

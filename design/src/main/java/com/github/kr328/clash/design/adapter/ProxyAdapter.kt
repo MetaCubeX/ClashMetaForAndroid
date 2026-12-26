@@ -31,9 +31,8 @@ class ProxyAdapter(
             state = current
 
             val isSelector = selectable
-
-            isFocusable = isSelector
-            isClickable = isSelector
+            if (isFocusable != isSelector) isFocusable = isSelector
+            if (isClickable != isSelector) isClickable = isSelector
 
             current.update(true)
         }

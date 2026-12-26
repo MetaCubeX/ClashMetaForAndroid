@@ -1,10 +1,11 @@
 package com.github.kr328.clash
 
 import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.design.ProxyDesign
 import com.github.kr328.clash.design.model.ProxyState
 import com.github.kr328.clash.util.withClash
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -19,7 +20,8 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
         }
         val states = List(names.size) { ProxyState("?") }
         val unorderedStates = names.indices.associate { names[it] to states[it] }
-        val reloadLock = Semaphore(4)
+        val reloadLock = Semaphore(2)
+        var pendingRedrawJob: Job? = null
 
         val design = ProxyDesign(
             this,
@@ -29,6 +31,38 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
         )
 
         setContentDesign(design)
+
+        fun scheduleVisibleRedraw() {
+            if (pendingRedrawJob?.isActive == true) return
+            pendingRedrawJob = launch {
+                delay(48)
+                design.requestRedrawVisible()
+            }
+        }
+
+        suspend fun reloadGroup(index: Int, refreshVisibleOnFinish: Boolean) {
+            val group = reloadLock.withPermit {
+                withClash {
+                    queryProxyGroup(names[index], uiStore.proxySort)
+                }
+            }
+            val state = states[index]
+            val changed = state.now != group.now
+            state.now = group.now
+
+            design.updateGroup(
+                index,
+                group.proxies,
+                group.type == "Selector",
+                state,
+                unorderedStates
+            )
+
+            // Coalesce visible-page subtitle redraws when linked child groups finish loading.
+            if (refreshVisibleOnFinish && changed && index != design.currentGroupIndex) {
+                scheduleVisibleRedraw()
+            }
+        }
 
         design.requests.send(ProxyDesign.Request.ReloadAll)
 
@@ -54,41 +88,47 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                             recreateOnce()
                         }
                         ProxyDesign.Request.ReloadAll -> {
-                            // Load the currently visible group and its immediate neighbors first.
-                            val current = design.currentGroupIndex.coerceIn(0, (names.size - 1).coerceAtLeast(0))
-                            val ordered = names.indices.sortedBy { kotlin.math.abs(it - current) }
-                            ordered.forEach { idx ->
-                                design.requests.trySend(ProxyDesign.Request.Reload(idx))
+                            if (names.isEmpty()) return@onReceive
+
+                            // Load the visible page first so frame 1 paints immediately, then
+                            // gently stream adjacent and offscreen groups without flooding Main.
+                            launch {
+                                val current = design.currentGroupIndex.coerceIn(0, names.lastIndex)
+                                reloadGroup(current, refreshVisibleOnFinish = false)
+
+                                val remaining = names.indices
+                                    .filter { idx -> idx != current }
+                                    .sortedBy { idx -> kotlin.math.abs(idx - current) }
+
+                                for (idx in remaining) {
+                                    launch {
+                                        reloadGroup(idx, refreshVisibleOnFinish = true)
+                                    }
+                                }
                             }
                         }
                         is ProxyDesign.Request.Reload -> {
                             launch {
-                                val group = reloadLock.withPermit {
-                                    withClash {
-                                        queryProxyGroup(names[it.index], uiStore.proxySort)
-                                    }
-                                }
-                                val state = states[it.index]
-
-                                state.now = group.now
-
-                                design.updateGroup(
-                                    it.index,
-                                    group.proxies,
-                                    group.type == "Selector",
-                                    state,
-                                    unorderedStates
-                                )
+                                reloadGroup(it.index, refreshVisibleOnFinish = true)
                             }
                         }
                         is ProxyDesign.Request.Select -> {
-                            withClash {
-                                patchSelector(names[it.index], it.name)
+                            val prev = states[it.index].now
+                            if (prev == it.name) return@onReceive
 
-                                states[it.index].now = it.name
-                            }
-
+                            // Optimistic UI update for 0ms 120Hz selection feedback.
+                            states[it.index].now = it.name
                             design.requestRedrawVisible()
+
+                            launch {
+                                val applied = withClash {
+                                    patchSelector(names[it.index], it.name)
+                                }
+                                if (!applied && states[it.index].now == it.name) {
+                                    states[it.index].now = prev
+                                    design.requestRedrawVisible()
+                                }
+                            }
                         }
                         is ProxyDesign.Request.UrlTest -> {
                             launch {

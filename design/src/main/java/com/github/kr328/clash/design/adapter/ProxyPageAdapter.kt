@@ -40,14 +40,36 @@ class ProxyPageAdapter(
             proxies.map {
                 val link = if (it.isGroup) links[it.name] else null
 
-                ProxyViewState(config, it, parent, link)
+                ProxyViewState(config, it, parent, link).apply {
+                    update(true)
+                }
             }
         }
 
-        withContext(Dispatchers.Main) {
-            adapters[position].apply {
-                this.selectable = selectable
-                this.swapDataSet(this::states, states, false)
+        withContext(Dispatchers.Main.immediate) {
+            val targetAdapter = adapters[position]
+            targetAdapter.selectable = selectable
+            if (!targetAdapter.hasObservers()) {
+                // Detached offscreen page: assign dataset directly without dispatching RV notifications.
+                targetAdapter.states = states
+                return@withContext
+            }
+
+            val oldSize = targetAdapter.states.size
+            val newSize = states.size
+            targetAdapter.states = states
+
+            when {
+                oldSize == 0 && newSize > 0 ->
+                    targetAdapter.notifyItemRangeInserted(0, newSize)
+                oldSize > 0 && newSize == 0 ->
+                    targetAdapter.notifyItemRangeRemoved(0, oldSize)
+                oldSize == newSize ->
+                    if (newSize > 0) targetAdapter.notifyItemRangeChanged(0, newSize)
+                else -> {
+                    targetAdapter.notifyItemRangeRemoved(0, oldSize)
+                    targetAdapter.notifyItemRangeInserted(0, newSize)
+                }
             }
 
             requestRedrawIfVisible(position)
@@ -72,7 +94,10 @@ class ProxyPageAdapter(
         parent?.children?.forEach { pageRoot ->
             val rv = factory.fromRoot(pageRoot).recyclerView
             applyPagePadding(rv)
-            (rv.layoutManager as? GridLayoutManager)?.spanSizeLookup?.invalidateSpanIndexCache()
+            (rv.layoutManager as? GridLayoutManager)?.spanSizeLookup?.apply {
+                invalidateSpanIndexCache()
+                invalidateSpanGroupIndexCache()
+            }
             rv.recycledViewPool.clear()
             rv.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) }
             rv.requestLayout()

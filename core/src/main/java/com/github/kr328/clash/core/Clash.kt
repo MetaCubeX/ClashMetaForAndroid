@@ -9,8 +9,6 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.InetSocketAddress
 
@@ -100,17 +98,14 @@ object Clash {
         Bridge.nativeStopHttp()
     }
 
+    private val StringListSerializer = ListSerializer(String.serializer())
+    private val ProviderListSerializer = ListSerializer(Provider.serializer())
+
     fun queryGroupNames(excludeNotSelectable: Boolean): List<String> {
-        val names = Json.Default.decodeFromString(
-            JsonArray.serializer(),
+        return Json.Default.decodeFromString(
+            StringListSerializer,
             Bridge.nativeQueryGroupNames(excludeNotSelectable)
         )
-
-        return names.map {
-            require(it.jsonPrimitive.isString)
-
-            it.jsonPrimitive.content
-        }
     }
 
     fun queryGroup(name: String, sort: ProxySort): ProxyGroup {
@@ -172,12 +167,10 @@ object Clash {
     }
 
     fun queryProviders(): List<Provider> {
-        val providers =
-            Json.Default.decodeFromString(JsonArray.serializer(), Bridge.nativeQueryProviders())
-
-        return List(providers.size) {
-            Json.Default.decodeFromJsonElement(Provider.serializer(), providers[it])
-        }
+        return Json.Default.decodeFromString(
+            ProviderListSerializer,
+            Bridge.nativeQueryProviders()
+        )
     }
 
     fun updateProvider(type: Provider.Type, name: String): CompletableDeferred<Unit> {

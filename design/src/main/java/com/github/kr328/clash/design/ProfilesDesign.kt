@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.design.adapter.ProfileAdapter
 import com.github.kr328.clash.design.databinding.DesignProfilesBinding
 import com.github.kr328.clash.design.databinding.DialogProfilesMenuBinding
@@ -87,6 +88,8 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
         binding.mainList.recyclerList.also {
             it.bindAppBarElevation(binding.activityBarLayout)
             it.applyLinearAdapter(context, adapter)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
     }
 

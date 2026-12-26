@@ -32,7 +32,7 @@ class AccessControlDesign(
     private val binding = DesignAccessControlBinding
         .inflate(context.layoutInflater, context.root, false)
 
-    private val adapter = AppAdapter(context, selected)
+    private val adapter = AppAdapter(context, selected, this)
 
     private val menu: AccessControlMenu by lazy {
         AccessControlMenu(context, binding.menuView, uiStore, requests)
@@ -92,7 +92,7 @@ class AccessControlDesign(
         coroutineScope {
             val binding = DialogSearchBinding
                 .inflate(context.layoutInflater, context.root, false)
-            val adapter = AppAdapter(context, selected)
+            val adapter = AppAdapter(context, selected, this)
             val dialog = FullScreenDialog(context)
             val filter = Channel<Unit>(Channel.CONFLATED)
 

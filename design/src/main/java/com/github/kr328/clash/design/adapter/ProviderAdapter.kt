@@ -43,11 +43,21 @@ class ProviderAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        return Holder(
-            AdapterProviderBinding
-                .inflate(context.layoutInflater, parent, false)
-                .also { it.currentTime = currentTime }
-        )
+        val binding = AdapterProviderBinding
+            .inflate(context.layoutInflater, parent, false)
+            .also { it.currentTime = currentTime }
+        val holder = Holder(binding)
+
+        binding.update = View.OnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                val st = states[pos]
+                st.updating = true
+                requestUpdate(pos, st.provider)
+            }
+        }
+
+        return holder
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -62,11 +72,9 @@ class ProviderAdapter(
         } else {
             holder.binding.endView.visibility = View.VISIBLE
             holder.binding.elapsedView.visibility = View.VISIBLE
-            holder.binding.update = View.OnClickListener {
-                state.updating = true
-                requestUpdate(position, state.provider)
-            }
+            holder.binding.divider.visibility = View.VISIBLE
         }
+        holder.binding.executePendingBindings()
     }
 
     override fun getItemCount(): Int {

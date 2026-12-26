@@ -38,7 +38,7 @@ class LogcatDesign(
 
     @SuppressLint("NotifyDataSetChanged")
     suspend fun patchMessages(messages: List<LogMessage>, removed: Int, appended: Int) {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.Main.immediate) {
             val oldSize = adapter.messages.size
             val newSize = messages.size
             adapter.messages = messages
@@ -85,6 +85,8 @@ class LogcatDesign(
                 stackFromEnd = true
             }
         }
+        binding.recyclerList.setHasFixedSize(true)
+        binding.recyclerList.setItemViewCacheSize(16)
         if (streaming) {
             binding.recyclerList.itemAnimator = null
         }

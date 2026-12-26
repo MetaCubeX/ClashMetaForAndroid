@@ -141,13 +141,14 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
                     (systemApp || !pkg.isSystemApp)
             }
 
-            // Decode app icons/labels concurrently with bounded parallelism to speed up loading.
+            // Resolve labels concurrently; app icons are lazy-loaded with an LRU cache in AppAdapter
+            // so the list renders immediately without decoding hundreds of launcher icons upfront.
             val limiter = Semaphore(6)
             val apps = coroutineScope {
                 filtered.map { pkg ->
                     async(Dispatchers.IO) {
                         limiter.withPermit {
-                            pkg.toAppInfo(pm)
+                            pkg.toAppInfo(pm, loadIcon = false)
                         }
                     }
                 }.awaitAll()

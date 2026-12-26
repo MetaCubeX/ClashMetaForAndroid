@@ -24,27 +24,25 @@ class FileAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        return Holder(
-            AdapterFileBinding
-                .inflate(context.layoutInflater, parent, false)
-                .also { it.currentTime = currentTime }
-        )
+        val binding = AdapterFileBinding
+            .inflate(context.layoutInflater, parent, false)
+            .also { it.currentTime = currentTime }
+
+        binding.setOpen {
+            binding.file?.let(open)
+        }
+        binding.setMore {
+            binding.file?.let(more)
+        }
+
+        return Holder(binding)
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val current = files[position]
 
-        holder.binding.apply {
-            file = current
-
-            setOpen {
-                open(current)
-            }
-
-            setMore {
-                more(current)
-            }
-        }
+        holder.binding.file = current
+        holder.binding.executePendingBindings()
     }
 
     override fun getItemCount(): Int {

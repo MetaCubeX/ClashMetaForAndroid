@@ -29,6 +29,7 @@ class LogMessageAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         holder.binding.message = messages[position]
+        holder.binding.executePendingBindings()
     }
 
     override fun getItemCount(): Int {

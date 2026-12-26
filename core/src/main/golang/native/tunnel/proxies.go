@@ -36,23 +36,6 @@ type ProxyGroup struct {
 	Proxies []*Proxy `json:"proxies"`
 }
 
-type sortableProxyList struct {
-	list []*Proxy
-	less func(a, b *Proxy) bool
-}
-
-func (s *sortableProxyList) Len() int {
-	return len(s.list)
-}
-
-func (s *sortableProxyList) Less(i, j int) bool {
-	return s.less(s.list[i], s.list[j])
-}
-
-func (s *sortableProxyList) Swap(i, j int) {
-	s.list[i], s.list[j] = s.list[j], s.list[i]
-}
-
 func QueryProxyGroupNames(excludeNotSelectable bool) []string {
 	mode := tunnel.Mode()
 
@@ -103,23 +86,13 @@ func QueryProxyGroup(name string, sortMode SortMode, uiSubtitlePattern *regexp2.
 
 	switch sortMode {
 	case Title:
-		wrapper := &sortableProxyList{
-			list: proxies,
-			less: func(a, b *Proxy) bool {
-				return strings.Compare(a.Title, b.Title) < 0
-			},
-		}
-
-		sort.Sort(wrapper)
+		sort.Slice(proxies, func(i, j int) bool {
+			return proxies[i].Title < proxies[j].Title
+		})
 	case Delay:
-		wrapper := &sortableProxyList{
-			list: proxies,
-			less: func(a, b *Proxy) bool {
-				return a.Delay < b.Delay
-			},
-		}
-
-		sort.Sort(wrapper)
+		sort.Slice(proxies, func(i, j int) bool {
+			return proxies[i].Delay < proxies[j].Delay
+		})
 	case Default:
 	default:
 	}
@@ -170,21 +143,21 @@ func PatchSelector(selector, name string) bool {
 }
 
 func convertProxies(proxies []C.Proxy, uiSubtitlePattern *regexp2.Regexp) []*Proxy {
-	result := make([]*Proxy, 0, 128)
+	result := make([]*Proxy, 0, len(proxies))
 
 	for _, p := range proxies {
 		name := p.Name()
+		typeName := p.Type().String()
 		title := name
-		subtitle := p.Type().String()
+		subtitle := typeName
+		_, isGroup := p.Adapter().(outboundgroup.ProxyGroup)
 
-		if uiSubtitlePattern != nil {
-			if _, ok := p.Adapter().(outboundgroup.ProxyGroup); !ok {
-				runes := []rune(name)
-				match, err := uiSubtitlePattern.FindRunesMatch(runes)
-				if err == nil && match != nil {
-					title = string(runes[:match.Index]) + string(runes[match.Index+match.Length:])
-					subtitle = string(runes[match.Index : match.Index+match.Length])
-				}
+		if uiSubtitlePattern != nil && !isGroup {
+			runes := []rune(name)
+			match, err := uiSubtitlePattern.FindRunesMatch(runes)
+			if err == nil && match != nil {
+				title = string(runes[:match.Index]) + string(runes[match.Index+match.Length:])
+				subtitle = string(runes[match.Index : match.Index+match.Length])
 			}
 		}
 		testURL := "https://www.gstatic.com/generate_204"
@@ -194,13 +167,12 @@ func convertProxies(proxies []C.Proxy, uiSubtitlePattern *regexp2.Regexp) []*Pro
 				break
 			}
 		}
-		_, isGroup := p.Adapter().(outboundgroup.ProxyGroup)
 
 		result = append(result, &Proxy{
 			Name:     name,
 			Title:    strings.TrimSpace(title),
 			Subtitle: strings.TrimSpace(subtitle),
-			Type:     p.Type().String(),
+			Type:     typeName,
 			Delay:    int(p.LastDelayForTestUrl(testURL)),
 			IsGroup:  isGroup,
 		})

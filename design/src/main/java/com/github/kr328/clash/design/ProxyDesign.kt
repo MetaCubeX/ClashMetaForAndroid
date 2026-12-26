@@ -56,6 +56,8 @@ class ProxyDesign(
         get() = binding.pagesView.adapter!! as ProxyPageAdapter
 
     private var horizontalScrolling = false
+    private var lastFabHidden: Boolean? = null
+    private var lastUrlTestingVisible: Boolean? = null
     private val verticalBottomScrolled: Boolean
         get() = adapter.states[binding.pagesView.currentItem].bottom
     private var urlTesting: Boolean
@@ -84,7 +86,7 @@ class ProxyDesign(
     }
 
     suspend fun requestRedrawVisible() {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.Main.immediate) {
             adapter.requestRedrawVisible()
         }
     }
@@ -170,18 +172,26 @@ class ProxyDesign(
     }
 
     private fun updateUrlTestButtonStatus() {
-        if (verticalBottomScrolled || horizontalScrolling || urlTesting) {
-            binding.urlTestFloatView.hide()
-        } else {
-            binding.urlTestFloatView.show()
+        val shouldHideFab = verticalBottomScrolled || horizontalScrolling || urlTesting
+        if (lastFabHidden != shouldHideFab) {
+            lastFabHidden = shouldHideFab
+            if (shouldHideFab) {
+                binding.urlTestFloatView.hide()
+            } else {
+                binding.urlTestFloatView.show()
+            }
         }
 
-        if (urlTesting) {
-            binding.urlTestView.visibility = View.GONE
-            binding.urlTestProgressView.visibility = View.VISIBLE
-        } else {
-            binding.urlTestView.visibility = View.VISIBLE
-            binding.urlTestProgressView.visibility = View.GONE
+        val isTesting = urlTesting
+        if (lastUrlTestingVisible != isTesting) {
+            lastUrlTestingVisible = isTesting
+            if (isTesting) {
+                binding.urlTestView.visibility = View.GONE
+                binding.urlTestProgressView.visibility = View.VISIBLE
+            } else {
+                binding.urlTestView.visibility = View.VISIBLE
+                binding.urlTestProgressView.visibility = View.GONE
+            }
         }
     }
 }
