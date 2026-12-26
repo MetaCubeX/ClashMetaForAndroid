@@ -266,4 +266,19 @@
     <string name="override_destination">Override Destination</string>
     <string name="import_from_qr_no_permission">카메라 접근이 제한되었습니다. 설정에서 허용해 주세요.</string>
     <string name="import_from_qr_exception">처리되지 않은 시스템 예외가 발생했습니다.</string>
+
+    <string name="webdav_sync">WebDAV 동기화</string>
+    <string name="webdav_server">WebDAV 서버</string>
+    <string name="webdav_url">서버 주소</string>
+    <string name="webdav_username">사용자 이름</string>
+    <string name="webdav_password">비밀번호</string>
+    <string name="webdav_sync_now">지금 동기화</string>
+    <string name="webdav_syncing">동기화 중…</string>
+    <string name="webdav_last_sync">마지막 동기화: %s</string>
+    <string name="webdav_sync_result">동기화 완료 · %1$d개 업데이트, %2$d개 생성, %3$d개 실패</string>
+    <string name="webdav_sync_failed">동기화 실패: %s</string>
+    <string name="webdav_not_configured">WebDAV 서버 주소가 비어 있습니다</string>
+    <string name="webdav_no_backup">WebDAV에서 백업 파일을 찾을 수 없습니다</string>
+    <string name="webdav_no_subscription">백업에서 구독을 찾을 수 없습니다</string>
+    <string name="webdav_tips">WebDAV의 Clash Verge Rev 데스크톱 백업에서 구독을 동기화합니다. 이름으로 매칭되며 기존 프로필은 업데이트, 새 항목은 생성됩니다.</string>
 </resources>

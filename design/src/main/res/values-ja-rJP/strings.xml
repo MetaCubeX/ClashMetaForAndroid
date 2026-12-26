@@ -266,4 +266,19 @@
     <string name="override_destination">Override Destination</string>
     <string name="import_from_qr_no_permission">カメラのアクセスが制限されています。設定から有効にしてください。</string>
     <string name="import_from_qr_exception">システムで予期しない例外が発生しました。</string>
+
+    <string name="webdav_sync">WebDAV 同期</string>
+    <string name="webdav_server">WebDAV サーバー</string>
+    <string name="webdav_url">サーバーアドレス</string>
+    <string name="webdav_username">ユーザー名</string>
+    <string name="webdav_password">パスワード</string>
+    <string name="webdav_sync_now">今すぐ同期</string>
+    <string name="webdav_syncing">同期中…</string>
+    <string name="webdav_last_sync">最終同期：%s</string>
+    <string name="webdav_sync_result">同期完了 · 更新 %1$d 件、新規 %2$d 件、失敗 %3$d 件</string>
+    <string name="webdav_sync_failed">同期失敗：%s</string>
+    <string name="webdav_not_configured">WebDAV サーバーアドレスが空です</string>
+    <string name="webdav_no_backup">WebDAV 上にバックアップファイルが見つかりません</string>
+    <string name="webdav_no_subscription">バックアップにサブスクリプションが見つかりません</string>
+    <string name="webdav_tips">WebDAV 上の Clash Verge Rev デスクトップバックアップからサブスクリプションを同期します。名前で照合され、既存のプロファイルは更新、新規は作成されます。</string>
 </resources>

@@ -373,4 +373,20 @@
     <string name="shortcut_start_long">Start Clash service</string>
     <string name="shortcut_stop_short">Stop Clash</string>
     <string name="shortcut_stop_long">Stop Clash service</string>
+
+    <string name="webdav_sync">WebDAV Sync</string>
+    <string name="webdav_server">WebDAV Server</string>
+    <string name="webdav_url">Server Address</string>
+    <string name="webdav_url_placeholder">https://dav.example.com/path/to/backup</string>
+    <string name="webdav_username">Username</string>
+    <string name="webdav_password">Password</string>
+    <string name="webdav_sync_now">Sync Now</string>
+    <string name="webdav_syncing">Syncing…</string>
+    <string name="webdav_last_sync">Last sync: %s</string>
+    <string name="webdav_sync_result">Sync complete · %1$d updated, %2$d created, %3$d failed</string>
+    <string name="webdav_sync_failed">Sync failed: %s</string>
+    <string name="webdav_not_configured">WebDAV server address is empty</string>
+    <string name="webdav_no_backup">No backup file found on WebDAV</string>
+    <string name="webdav_no_subscription">No subscription found in backup</string>
+    <string name="webdav_tips">Sync subscriptions from the Clash Verge Rev backup on your WebDAV server. Profiles are matched by name: existing ones are updated, new ones are created.</string>
 </resources>

@@ -282,4 +282,19 @@
     <string name="shortcut_start_long">启动 Clash 服务</string>
     <string name="shortcut_stop_short">停止 Clash</string>
     <string name="shortcut_stop_long">停止 Clash 服务</string>
+
+    <string name="webdav_sync">WebDAV 同步</string>
+    <string name="webdav_server">WebDAV 服务器</string>
+    <string name="webdav_url">服务器地址</string>
+    <string name="webdav_username">用户名</string>
+    <string name="webdav_password">密码</string>
+    <string name="webdav_sync_now">立即同步</string>
+    <string name="webdav_syncing">同步中…</string>
+    <string name="webdav_last_sync">最近同步：%s</string>
+    <string name="webdav_sync_result">同步完成 · 更新 %1$d 个，新增 %2$d 个，失败 %3$d 个</string>
+    <string name="webdav_sync_failed">同步失败：%s</string>
+    <string name="webdav_not_configured">WebDAV 服务器地址为空</string>
+    <string name="webdav_no_backup">WebDAV 上未找到备份文件</string>
+    <string name="webdav_no_subscription">备份中未找到订阅</string>
+    <string name="webdav_tips">从 WebDAV 上的 Clash Verge Rev 桌面端备份同步订阅。按名称匹配：已存在的配置会更新，新的会创建。</string>
 </resources>

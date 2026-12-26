@@ -263,4 +263,19 @@
     <string name="override_destination">Override Destination</string>
     <string name="import_from_qr_no_permission">相機權限受限，請前往設定開啟。</string>
     <string name="import_from_qr_exception">發生系統未知異常，操作失敗。</string>
+
+    <string name="webdav_sync">WebDAV 同步</string>
+    <string name="webdav_server">WebDAV 伺服器</string>
+    <string name="webdav_url">伺服器位址</string>
+    <string name="webdav_username">使用者名稱</string>
+    <string name="webdav_password">密碼</string>
+    <string name="webdav_sync_now">立即同步</string>
+    <string name="webdav_syncing">同步中…</string>
+    <string name="webdav_last_sync">最近同步：%s</string>
+    <string name="webdav_sync_result">同步完成 · 更新 %1$d 個，新增 %2$d 個，失敗 %3$d 個</string>
+    <string name="webdav_sync_failed">同步失敗：%s</string>
+    <string name="webdav_not_configured">WebDAV 伺服器位址為空</string>
+    <string name="webdav_no_backup">WebDAV 上未找到備份檔案</string>
+    <string name="webdav_no_subscription">備份中未找到訂閱</string>
+    <string name="webdav_tips">從 WebDAV 上的 Clash Verge Rev 桌面端備份同步訂閱。按名稱匹配：已存在的設定檔會更新，新的會建立。</string>
 </resources>
