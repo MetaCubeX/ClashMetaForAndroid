@@ -19,13 +19,13 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
                 design.requests.onReceive {
                     when (it) {
                         SettingsDesign.Request.StartApp ->
-                            startActivity(AppSettingsActivity::class.intent)
+                            startActivitySafe(AppSettingsActivity::class.intent)
                         SettingsDesign.Request.StartNetwork ->
-                            startActivity(NetworkSettingsActivity::class.intent)
+                            startActivitySafe(NetworkSettingsActivity::class.intent)
                         SettingsDesign.Request.StartOverride ->
-                            startActivity(OverrideSettingsActivity::class.intent)
+                            startActivitySafe(OverrideSettingsActivity::class.intent)
                         SettingsDesign.Request.StartMetaFeature ->
-                            startActivity(MetaFeatureSettingsActivity::class.intent)
+                            startActivitySafe(MetaFeatureSettingsActivity::class.intent)
                     }
                 }
             }

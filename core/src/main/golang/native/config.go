@@ -44,8 +44,6 @@ func load(completable unsafe.Pointer, path C.c_string) {
 		C.complete(completable, marshalString(config.Load(path)))
 
 		C.release_object(completable)
-
-		runtime.GC()
 	}(C.GoString(path))
 }
 

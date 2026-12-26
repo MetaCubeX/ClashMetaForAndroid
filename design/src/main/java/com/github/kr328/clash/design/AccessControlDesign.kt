@@ -3,6 +3,7 @@ package com.github.kr328.clash.design
 import android.content.Context
 import android.view.View
 import androidx.core.widget.addTextChangedListener
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.design.adapter.AppAdapter
 import com.github.kr328.clash.design.component.AccessControlMenu
 import com.github.kr328.clash.design.databinding.DesignAccessControlBinding
@@ -31,11 +32,13 @@ class AccessControlDesign(
     private val binding = DesignAccessControlBinding
         .inflate(context.layoutInflater, context.root, false)
 
-    private val adapter = AppAdapter(context, selected)
+    private val adapter = AppAdapter(context, selected, this)
 
     private val menu: AccessControlMenu by lazy {
         AccessControlMenu(context, binding.menuView, uiStore, requests)
     }
+
+    private var searchDialogOpen = false
 
     val apps: List<AppInfo>
         get() = adapter.apps
@@ -61,6 +64,8 @@ class AccessControlDesign(
         binding.mainList.recyclerList.also {
             it.bindAppBarElevation(binding.activityBarLayout)
             it.applyLinearAdapter(context, adapter)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
 
         binding.menuView.setOnClickListener {
@@ -68,10 +73,13 @@ class AccessControlDesign(
         }
 
         binding.searchView.setOnClickListener {
+            if (searchDialogOpen) return@setOnClickListener
+            searchDialogOpen = true
             launch {
                 try {
                     requestSearch()
                 } finally {
+                    searchDialogOpen = false
                     withContext(NonCancellable) {
                         rebindAll()
                     }
@@ -84,7 +92,7 @@ class AccessControlDesign(
         coroutineScope {
             val binding = DialogSearchBinding
                 .inflate(context.layoutInflater, context.root, false)
-            val adapter = AppAdapter(context, selected)
+            val adapter = AppAdapter(context, selected, this)
             val dialog = FullScreenDialog(context)
             val filter = Channel<Unit>(Channel.CONFLATED)
 
@@ -92,6 +100,8 @@ class AccessControlDesign(
 
             binding.surface = dialog.surface
             binding.mainList.applyLinearAdapter(context, adapter)
+            binding.mainList.setHasFixedSize(true)
+            (binding.mainList.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             binding.keywordView.addTextChangedListener {
                 filter.trySend(Unit)
             }

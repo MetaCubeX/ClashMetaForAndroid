@@ -3,9 +3,9 @@ package com.github.kr328.clash.design.view
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import kotlin.math.absoluteValue
-import kotlin.math.tan
 
 class VerticalScrollableHost @JvmOverloads constructor(
     context: Context,
@@ -15,24 +15,34 @@ class VerticalScrollableHost @JvmOverloads constructor(
 ) : FrameLayout(context, attributeSet, defStyleAttr, defStyleRes) {
     private var initialX = 0f
     private var initialY = 0f
-
-    private val degree = tan(Math.toRadians(15.0))
+    private var decisionMade = false
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         val parentView = parent ?: return super.onInterceptTouchEvent(ev)
 
-        if (ev.action == MotionEvent.ACTION_DOWN) {
-            initialX = ev.x
-            initialY = ev.y
-            parentView.requestDisallowInterceptTouchEvent(true)
-        } else if (ev.action == MotionEvent.ACTION_MOVE) {
-            val dx = ev.x - initialX
-            val dy = ev.y - initialY
-
-            val t = dy.absoluteValue / dx.absoluteValue
-
-            if (t < degree) {
-                parentView.requestDisallowInterceptTouchEvent(false)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                initialX = ev.x
+                initialY = ev.y
+                decisionMade = false
+                parentView.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!decisionMade) {
+                    val dx = (ev.x - initialX).absoluteValue
+                    val dy = (ev.y - initialY).absoluteValue
+                    if (dx > touchSlop || dy > touchSlop) {
+                        decisionMade = true
+                        // Release to ViewPager2 when the gesture is clearly horizontal.
+                        if (dx > dy * 1.15f) {
+                            parentView.requestDisallowInterceptTouchEvent(false)
+                        }
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                decisionMade = false
             }
         }
 

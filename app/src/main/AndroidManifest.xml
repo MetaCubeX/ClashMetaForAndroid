@@ -116,12 +116,14 @@
             android:name=".ProfilesActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/profiles" />
+            android:label="@string/profiles"
+            android:launchMode="singleTop" />
         <activity
             android:name=".NewProfileActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/create_profile" />
+            android:label="@string/create_profile"
+            android:launchMode="singleTop" />
         <activity
             android:name=".PropertiesActivity"
             android:configChanges="uiMode"
@@ -131,17 +133,20 @@
             android:name=".ProxyActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/proxy" />
+            android:label="@string/proxy"
+            android:launchMode="singleTop" />
         <activity
             android:name=".ProvidersActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/providers" />
+            android:label="@string/providers"
+            android:launchMode="singleTop" />
         <activity
             android:name=".LogsActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/logs" />
+            android:label="@string/logs"
+            android:launchMode="singleTop" />
         <activity
             android:name=".LogcatActivity"
             android:configChanges="uiMode"
@@ -151,37 +156,44 @@
             android:name=".SettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/settings" />
+            android:label="@string/settings"
+            android:launchMode="singleTop" />
         <activity
             android:name=".NetworkSettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/network" />
+            android:label="@string/network"
+            android:launchMode="singleTop" />
         <activity
             android:name=".AppSettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/app" />
+            android:label="@string/app"
+            android:launchMode="singleTop" />
         <activity
             android:name=".OverrideSettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/override" />
+            android:label="@string/override"
+            android:launchMode="singleTop" />
         <activity
             android:name=".MetaFeatureSettingsActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/meta_features" />
+            android:label="@string/meta_features"
+            android:launchMode="singleTop" />
         <activity
             android:name=".AccessControlActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/access_control_packages" />
+            android:label="@string/access_control_packages"
+            android:launchMode="singleTop" />
         <activity
             android:name=".HelpActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/help" />
+            android:label="@string/help"
+            android:launchMode="singleTop" />
         <activity
             android:name=".FilesActivity"
             android:configChanges="uiMode"

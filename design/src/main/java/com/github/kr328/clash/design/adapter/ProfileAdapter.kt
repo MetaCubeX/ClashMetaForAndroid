@@ -27,11 +27,18 @@ class ProfileAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        return Holder(
-            AdapterProfileBinding
-                .inflate(context.layoutInflater, parent, false)
-                .also { it.currentTime = currentTime }
-        )
+        val binding = AdapterProfileBinding
+            .inflate(context.layoutInflater, parent, false)
+            .also { it.currentTime = currentTime }
+
+        binding.setClicked {
+            binding.profile?.let(onClicked)
+        }
+        binding.setMenu {
+            binding.profile?.let(onMenuClicked)
+        }
+
+        return Holder(binding)
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -42,12 +49,7 @@ class ProfileAdapter(
             return
 
         binding.profile = current
-        binding.setClicked {
-            onClicked(current)
-        }
-        binding.setMenu {
-            onMenuClicked(current)
-        }
+        binding.executePendingBindings()
     }
 
     override fun getItemCount(): Int {

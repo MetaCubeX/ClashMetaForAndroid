@@ -14,9 +14,14 @@ import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.stopClashService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 class AccessControlActivity : BaseActivity<AccessControlDesign>() {
@@ -128,25 +133,28 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
 
             val pm = packageManager
             val packages = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            val filtered = packages.filter { pkg ->
+                pkg.packageName != packageName &&
+                    pkg.applicationInfo != null &&
+                    (pkg.requestedPermissions?.contains(INTERNET) == true ||
+                        pkg.applicationInfo!!.uid < android.os.Process.FIRST_APPLICATION_UID) &&
+                    (systemApp || !pkg.isSystemApp)
+            }
 
-            packages.asSequence()
-                .filter {
-                    it.packageName != packageName
-                }
-                .filter {
-                    it.applicationInfo != null
-                }
-                .filter {
-                    it.requestedPermissions?.contains(INTERNET) == true || it.applicationInfo!!.uid < android.os.Process.FIRST_APPLICATION_UID
-                }
-                .filter {
-                    systemApp || !it.isSystemApp
-                }
-                .map {
-                    it.toAppInfo(pm)
-                }
-                .sortedWith(comparator)
-                .toList()
+            // Resolve labels concurrently; app icons are lazy-loaded with an LRU cache in AppAdapter
+            // so the list renders immediately without decoding hundreds of launcher icons upfront.
+            val limiter = Semaphore(6)
+            val apps = coroutineScope {
+                filtered.map { pkg ->
+                    async(Dispatchers.IO) {
+                        limiter.withPermit {
+                            pkg.toAppInfo(pm, loadIcon = false)
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            apps.sortedWith(comparator)
         }
 
     private val PackageInfo.isSystemApp: Boolean

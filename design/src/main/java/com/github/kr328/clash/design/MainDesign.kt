@@ -28,29 +28,53 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     private val binding = DesignMainBinding
         .inflate(context.layoutInflater, context.root, false)
 
+    private var aboutDialog: AlertDialog? = null
+    private var lastForwarded: Long = Long.MIN_VALUE
+    private var lastMode: TunnelState.Mode? = null
+    private var lastClashRunning: Boolean? = null
+    private var lastHasProviders: Boolean? = null
+    private var profileNameInitialized: Boolean = false
+    private var lastProfileName: String? = null
+
     override val root: View
         get() = binding.root
 
     suspend fun setProfileName(name: String?) {
-        withContext(Dispatchers.Main) {
+        if (profileNameInitialized && lastProfileName == name) return
+        withContext(Dispatchers.Main.immediate) {
+            if (profileNameInitialized && lastProfileName == name) return@withContext
+            profileNameInitialized = true
+            lastProfileName = name
             binding.profileName = name
         }
     }
 
     suspend fun setClashRunning(running: Boolean) {
-        withContext(Dispatchers.Main) {
+        if (lastClashRunning == running) return
+        withContext(Dispatchers.Main.immediate) {
+            if (lastClashRunning == running) return@withContext
+            lastClashRunning = running
             binding.clashRunning = running
         }
     }
 
     suspend fun setForwarded(value: Long) {
-        withContext(Dispatchers.Main) {
-            binding.forwarded = value.trafficTotal()
+        if (lastForwarded == value) return
+        val formatted = value.trafficTotal()
+        withContext(Dispatchers.Main.immediate) {
+            if (lastForwarded == value) return@withContext
+            lastForwarded = value
+            if (binding.forwarded != formatted) {
+                binding.forwarded = formatted
+            }
         }
     }
 
     suspend fun setMode(mode: TunnelState.Mode) {
-        withContext(Dispatchers.Main) {
+        if (lastMode == mode) return
+        withContext(Dispatchers.Main.immediate) {
+            if (lastMode == mode) return@withContext
+            lastMode = mode
             binding.mode = when (mode) {
                 TunnelState.Mode.Direct -> context.getString(R.string.direct_mode)
                 TunnelState.Mode.Global -> context.getString(R.string.global_mode)
@@ -61,20 +85,31 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     }
 
     suspend fun setHasProviders(has: Boolean) {
-        withContext(Dispatchers.Main) {
+        if (lastHasProviders == has) return
+        withContext(Dispatchers.Main.immediate) {
+            if (lastHasProviders == has) return@withContext
+            lastHasProviders = has
             binding.hasProviders = has
         }
     }
 
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {
+            if (aboutDialog?.isShowing == true) return@withContext
+
             val binding = DesignAboutBinding.inflate(context.layoutInflater).apply {
                 this.versionName = versionName
             }
 
-            AlertDialog.Builder(context)
+            val dialog = AlertDialog.Builder(context)
                 .setView(binding.root)
                 .show()
+            dialog.setOnDismissListener {
+                if (aboutDialog === dialog) {
+                    aboutDialog = null
+                }
+            }
+            aboutDialog = dialog
         }
     }
 

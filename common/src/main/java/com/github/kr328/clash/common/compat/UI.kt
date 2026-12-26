@@ -3,7 +3,9 @@
 package com.github.kr328.clash.common.compat
 
 import android.annotation.TargetApi
+import android.content.Context
 import android.os.Build
+import android.util.TypedValue
 import android.view.View
 import android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 import android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
@@ -124,3 +126,15 @@ var Window.isAllowForceDarkCompat: Boolean
             decorView.isForceDarkAllowed = value
         }
     }
+
+fun Window.applySystemBarColorsCompat(context: Context) {
+    if (Build.VERSION.SDK_INT < 35) {
+        val typedValue = TypedValue()
+        if (context.theme.resolveAttribute(android.R.attr.statusBarColor, typedValue, true)) {
+            statusBarColor = typedValue.data
+        }
+        if (context.theme.resolveAttribute(android.R.attr.navigationBarColor, typedValue, true)) {
+            navigationBarColor = typedValue.data
+        }
+    }
+}

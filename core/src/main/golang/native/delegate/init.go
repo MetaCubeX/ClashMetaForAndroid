@@ -33,13 +33,21 @@ func Init(home, versionName, gitVersion string, platformVersion int) {
 	app.ApplyPlatformVersion(platformVersion)
 
 	process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
+		if !app.HasQueryUid() && app.PlatformVersion() >= 29 {
+			return "", nil
+		}
+
 		src, dst := metadata.RawSrcAddr, metadata.RawDstAddr
 
 		if src == nil || dst == nil {
 			return "", process.ErrInvalidNetwork
 		}
 
-		uid := app.QuerySocketUid(metadata.RawSrcAddr, metadata.RawDstAddr)
+		uid := app.QuerySocketUid(src, dst)
+		if uid < 0 {
+			return "", nil
+		}
+
 		pkg := app.QueryAppByUid(uid)
 
 		log.Debugln("[PKG] %s --> %s by %d[%s]", metadata.SourceAddress(), metadata.RemoteAddress(), uid, pkg)
@@ -50,6 +58,10 @@ func Init(home, versionName, gitVersion string, platformVersion int) {
 	dialer.DefaultSocketHook = func(network, address string, conn syscall.RawConn) error {
 		if platform.ShouldBlockConnection() {
 			return errBlocked
+		}
+
+		if !app.HasMarkSocket() {
+			return nil
 		}
 
 		return conn.Control(func(fd uintptr) {

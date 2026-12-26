@@ -17,21 +17,19 @@ class LogMessageAdapter(
     var messages: List<LogMessage> = emptyList()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        return Holder(
-            AdapterLogMessageBinding
-                .inflate(context.layoutInflater, parent, false)
-        )
-    }
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val current = messages[position]
-
-        holder.binding.message = current
-        holder.binding.root.setOnLongClickListener {
-            copy(current)
+        val binding = AdapterLogMessageBinding.inflate(context.layoutInflater, parent, false)
+        val holder = Holder(binding)
+        binding.root.setOnLongClickListener {
+            binding.message?.let(copy)
 
             true
         }
+        return holder
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        holder.binding.message = messages[position]
+        holder.binding.executePendingBindings()
     }
 
     override fun getItemCount(): Int {

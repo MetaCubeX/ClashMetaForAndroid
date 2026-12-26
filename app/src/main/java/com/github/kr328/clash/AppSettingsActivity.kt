@@ -1,6 +1,5 @@
 package com.github.kr328.clash
 
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import com.github.kr328.clash.common.util.componentName
 import com.github.kr328.clash.design.AppSettingsDesign
@@ -29,13 +28,17 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
                 events.onReceive {
                     when (it) {
                         Event.ClashStart, Event.ClashStop, Event.ServiceRecreated ->
-                            recreate()
+                            recreateOnce()
                         else -> Unit
                     }
                 }
                 design.requests.onReceive {
                     ApplicationObserver.createdActivities.forEach {
-                        it.recreate()
+                        if (it is BaseActivity<*>) {
+                            it.recreateOnce()
+                        } else if (!it.isFinishing && !it.isDestroyed) {
+                            it.recreate()
+                        }
                     }
                 }
             }

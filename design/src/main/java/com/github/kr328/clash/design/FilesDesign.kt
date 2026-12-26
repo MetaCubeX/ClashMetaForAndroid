@@ -3,6 +3,7 @@ package com.github.kr328.clash.design
 import android.app.Dialog
 import android.content.Context
 import android.view.View
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.design.adapter.FileAdapter
 import com.github.kr328.clash.design.databinding.DesignFilesBinding
 import com.github.kr328.clash.design.databinding.DialogFilesMenuBinding
@@ -67,6 +68,8 @@ class FilesDesign(context: Context) : Design<FilesDesign.Request>(context) {
         binding.mainList.recyclerList.also {
             it.applyLinearAdapter(context, adapter)
             it.bindAppBarElevation(binding.activityBarLayout)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
     }
 

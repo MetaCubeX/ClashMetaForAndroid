@@ -126,8 +126,6 @@
     <string name="format_provider_type">%1$s(%2$s)</string>
     <string name="format_traffic_forwarded">%s được sử dụng</string>
     <string name="format_type_unsaved">%s (Chưa lưu)</string>
-    <string name="format_update_complete">Cập nhật %s thành công</string>
-    <string name="format_update_failure">Cập nhật %1$s: %2$s</string>
     <string name="format_update_provider_failure">Cập nhật %1$s: %2$s</string>
     <string name="format_years_ago">%d năm trước</string>
     <string name="general">Chung</string>
@@ -182,15 +180,9 @@
     <string name="package_name">Tên gói</string>
     <string name="profile">Cấu hình</string>
     <string name="profile_name">Tên cấu hình</string>
-    <string name="profile_process_result">Kết quả xử lý cấu hình</string>
-    <string name="profile_process_status">Trạng thái xử lý cấu hình</string>
-    <string name="profile_service_status">Trạng thái dịch vụ cấu hình</string>
-    <string name="profile_updater">Trình cập nhật cấu hình</string>
-    <string name="profile_updating">Cập nhật cấu hình</string>
     <string name="profile_url">Liên kết URL cấu hình</string>
     <string name="profiles">Cấu hình</string>
     <string name="properties">Thuộc tính</string>
-    <string name="provider_files">Tệp nhà cung cấp</string>
     <string name="providers">Nhà cung cấp</string>
     <string name="proxy">Proxy</string>
     <string name="proxy_empty_tips">Không có nhóm nào được hiển thị</string>
@@ -208,7 +200,6 @@
     <string name="rule_mode">Chế độ quy tắc</string>
     <string name="running">Đang kết nối</string>
     <string name="save">Lưu</string>
-    <string name="script_mode">Chế độ tập lệnh</string>
     <string name="search">Tìm kiếm</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="select_invert">Chọn Đảo ngược</string>
@@ -218,8 +209,6 @@
     <string name="should_not_be_blank">Không được để trống</string>
     <string name="show_traffic">Hiển thị lưu lượng truy cập</string>
     <string name="show_traffic_summary">Tự động làm mới lưu lượng truy cập trong thông báo</string>
-    <string name="sideload_geoip">Sideload GEOIP</string>
-    <string name="sideload_geoip_summary">Cơ sở dữ liệu GEOIP bên ngoài</string>
     <string name="silent">Im lặng</string>
     <string name="single">Đơn</string>
     <string name="socks_port">Cổng Socks</string>
@@ -238,8 +227,6 @@
     <string name="unavailable">Không có sẵn</string>
     <string name="update">Cập nhật</string>
     <string name="update_all">Cập nhật tất cả</string>
-    <string name="update_failure">Cập nhật thất bại</string>
-    <string name="update_successfully">Cập nhật thành công</string>
     <string name="update_time">Thời gian cập nhật</string>
     <string name="url">Liên kết URL</string>
     <string name="use_built_in">Sử dụng tích hợp</string>

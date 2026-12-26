@@ -10,7 +10,10 @@ import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendProfileLoaded
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import java.util.*
 
@@ -57,13 +60,21 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 Clash.setAgeSecretKey(active.ageSecretKey?.takeIf { it.isNotBlank() })
 
-                Clash.load(service.importedDir.resolve(active.uuid.toString())).await()
+                val selections = coroutineScope {
+                    val selectionsDeferred = async(Dispatchers.IO) {
+                        SelectionDao().querySelections(active.uuid)
+                    }
+                    Clash.load(service.importedDir.resolve(active.uuid.toString())).await()
+                    selectionsDeferred.await()
+                }
 
-                val remove = SelectionDao().querySelections(active.uuid)
+                val remove = selections
                     .filterNot { Clash.patchSelector(it.proxy, it.selected) }
                     .map { it.proxy }
 
-                SelectionDao().removeSelections(active.uuid, remove)
+                if (remove.isNotEmpty()) {
+                    SelectionDao().removeSelections(active.uuid, remove)
+                }
 
                 StatusProvider.currentProfile = active.name
 

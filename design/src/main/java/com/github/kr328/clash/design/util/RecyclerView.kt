@@ -29,17 +29,25 @@ suspend fun <H : RecyclerView.ViewHolder, T> RecyclerView.Adapter<H>.swapDataSet
 
     if (ignore) return
 
-    withContext(Dispatchers.Main) {
-        if (property.get().size == newDataset.size) {
+    withContext(Dispatchers.Main.immediate) {
+        val oldSize = property.get().size
+        val newSize = newDataset.size
+        if (oldSize == newSize) {
             property.set(newDataset)
 
-            notifyItemRangeChanged(0, newDataset.size)
+            if (newSize > 0) {
+                notifyItemRangeChanged(0, newSize)
+            }
         } else {
-            notifyItemRangeRemoved(0, property.get().size)
+            if (oldSize > 0) {
+                notifyItemRangeRemoved(0, oldSize)
+            }
 
             property.set(newDataset)
 
-            notifyItemRangeInserted(0, newDataset.size)
+            if (newSize > 0) {
+                notifyItemRangeInserted(0, newSize)
+            }
         }
     }
 }
@@ -54,7 +62,7 @@ suspend fun <H : RecyclerView.ViewHolder, T> RecyclerView.Adapter<H>.patchDataSe
         property.get().diffWith(newDataset, detectMove, id)
     }
 
-    withContext(Dispatchers.Main) {
+    withContext(Dispatchers.Main.immediate) {
         property.set(newDataset)
         result.dispatchUpdatesTo(this@patchDataSet)
     }
@@ -66,12 +74,18 @@ fun RecyclerView.invalidateChildren() {
     }
 }
 
-fun RecyclerView.bindInsets(surface: Surface, top: Int = 0, bottom: Int = 0) {
+fun RecyclerView.bindInsets(
+    surface: Surface,
+    top: Int = 0,
+    bottom: Int = 0,
+    start: Int = 0,
+    end: Int = 0,
+) {
     fun applyInsets() {
         val t = surface.insets.top + top
         val b = surface.insets.bottom + bottom
 
-        setPaddingRelative(0, t, 0, b)
+        setPaddingRelative(start, t, end, b)
     }
 
     surface.addOnPropertyChangedCallback(object : Observable.OnPropertyChangedCallback() {
@@ -108,7 +122,7 @@ val RecyclerView.firstVisibleView: View?
     }
 
 val RecyclerView.isTop: Boolean
-    get() = computeHorizontalScrollOffset() == 0 && computeVerticalScrollOffset() == 0
+    get() = !canScrollVertically(-1) && !canScrollHorizontally(-1)
 
 val RecyclerView.isBottom: Boolean
     get() {

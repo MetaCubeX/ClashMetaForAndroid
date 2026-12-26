@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.design.adapter.ProfileAdapter
 import com.github.kr328.clash.design.databinding.DesignProfilesBinding
 import com.github.kr328.clash.design.databinding.DialogProfilesMenuBinding
@@ -48,6 +49,7 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
             adapter.states.allUpdating = value
         }
     private val rotateAnimation : Animation = AnimationUtils.loadAnimation(context, R.anim.rotate_infinite)
+    private var activeMenuDialog: Dialog? = null
 
     override val root: View
         get() = binding.root
@@ -86,10 +88,14 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
         binding.mainList.recyclerList.also {
             it.bindAppBarElevation(binding.activityBarLayout)
             it.applyLinearAdapter(context, adapter)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
     }
 
     private fun showMenu(profile: Profile) {
+        if (activeMenuDialog?.isShowing == true) return
+
         val dialog = AppBottomSheetDialog(context)
 
         val binding = DialogProfilesMenuBinding
@@ -100,6 +106,12 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
         binding.profile = profile
 
         dialog.setContentView(binding.root)
+        dialog.setOnDismissListener {
+            if (activeMenuDialog === dialog) {
+                activeMenuDialog = null
+            }
+        }
+        activeMenuDialog = dialog
         dialog.show()
     }
 

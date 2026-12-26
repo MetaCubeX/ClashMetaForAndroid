@@ -11,6 +11,35 @@ import java.util.*
 private const val DATE_DATE_ONLY = "yyyy-MM-dd"
 private const val DATE_TIME_ONLY = "HH:mm:ss.SSS"
 private const val DATE_ALL = "$DATE_DATE_ONLY $DATE_TIME_ONLY"
+private const val DATE_SIMPLE = "yyyy-MM-dd HH:mm:ss"
+
+private class CachedFormatter(private val pattern: String) {
+    private val holder = ThreadLocal<Pair<Locale, SimpleDateFormat>>()
+
+    fun format(date: Date, locale: Locale): String {
+        val cached = holder.get()
+        val formatter = if (cached != null && cached.first == locale) {
+            cached.second
+        } else {
+            SimpleDateFormat(pattern, locale).also {
+                holder.set(locale to it)
+            }
+        }
+        return formatter.format(date)
+    }
+}
+
+private val formatterAll = CachedFormatter(DATE_ALL)
+private val formatterDateOnly = CachedFormatter(DATE_DATE_ONLY)
+private val formatterTimeOnly = CachedFormatter(DATE_TIME_ONLY)
+private val formatterSimple = CachedFormatter(DATE_SIMPLE)
+
+private const val KIB = 1024L
+private const val MIB = 1024L * 1024L
+private const val GIB = 1024L * 1024L * 1024L
+private const val TIB = 1024L * 1024L * 1024L * 1024L
+private const val PIB = 1024L * 1024L * 1024L * 1024L * 1024L
+private const val EIB = 1024L * 1024L * 1024L * 1024L * 1024L * 1024L
 
 fun Profile.Type.toString(context: Context): String {
     return when (this) {
@@ -46,38 +75,45 @@ fun Date.format(
 
     return when {
         includeDate && includeTime ->
-            SimpleDateFormat(DATE_ALL, locale).format(this)
+            formatterAll.format(this, locale)
         includeDate ->
-            SimpleDateFormat(DATE_DATE_ONLY, locale).format(this)
+            formatterDateOnly.format(this, locale)
         includeTime ->
-            SimpleDateFormat(DATE_TIME_ONLY, locale).format(this)
+            formatterTimeOnly.format(this, locale)
         else -> ""
+    }
+}
+
+private fun formatTwoDecimals(value: Double, suffix: String): String {
+    val hundredths = (value * 100.0 + 0.5).toLong()
+    val whole = hundredths / 100L
+    val frac = (hundredths % 100L).toInt()
+    return buildString(16) {
+        append(whole)
+        append('.')
+        if (frac < 10) append('0')
+        append(frac)
+        append(' ')
+        append(suffix)
     }
 }
 
 fun Long.toBytesString(): String {
     return when {
-        this > 1024.0 * 1024 * 1024 * 1024 * 1024 * 1024 ->
-            String.format("%.2f EiB", (this.toDouble() / 1024 / 1024 / 1024 / 1024 / 1024 / 1024))
-        this > 1024.0 * 1024 * 1024 * 1024 * 1024 ->
-            String.format("%.2f PiB", (this.toDouble() / 1024 / 1024 / 1024 / 1024 / 1024))
-        this > 1024.0 * 1024 * 1024 * 1024 ->
-            String.format("%.2f TiB", (this.toDouble() / 1024 / 1024 / 1024 / 1024))
-        this > 1024 * 1024 * 1024 ->
-            String.format("%.2f GiB", (this.toDouble() / 1024 / 1024 / 1024))
-        this > 1024 * 1024 ->
-            String.format("%.2f MiB", (this.toDouble() / 1024 / 1024))
-        this > 1024 ->
-            String.format("%.2f KiB", (this.toDouble() / 1024))
-        else ->
-            "$this Bytes"
+        this > EIB -> formatTwoDecimals(this.toDouble() / EIB, "EiB")
+        this > PIB -> formatTwoDecimals(this.toDouble() / PIB, "PiB")
+        this > TIB -> formatTwoDecimals(this.toDouble() / TIB, "TiB")
+        this > GIB -> formatTwoDecimals(this.toDouble() / GIB, "GiB")
+        this > MIB -> formatTwoDecimals(this.toDouble() / MIB, "MiB")
+        this > KIB -> formatTwoDecimals(this.toDouble() / KIB, "KiB")
+        else -> "$this Bytes"
     }
 }
 
 fun Double.toProgress(): Int {
     return this.toInt()
 }
+
 fun Long.toDateStr(): String {
-    val simpleDateFormat =SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-    return simpleDateFormat.format(Date(this))
+    return formatterSimple.format(Date(this), Locale.getDefault())
 }

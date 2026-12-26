@@ -34,7 +34,7 @@ class LogsActivity : BaseActivity<LogsDesign>() {
                 design.requests.onReceive {
                     when (it) {
                         LogsDesign.Request.StartLogcat -> {
-                            startActivity(LogcatActivity::class.intent)
+                            startActivitySafe(LogcatActivity::class.intent)
                             finish()
                         }
                         LogsDesign.Request.DeleteAll -> {
@@ -47,7 +47,7 @@ class LogsActivity : BaseActivity<LogsDesign>() {
                             }
                         }
                         is LogsDesign.Request.OpenFile -> {
-                            startActivity(LogcatActivity::class.intent.setFileName(it.file.fileName))
+                            startActivitySafe(LogcatActivity::class.intent.setFileName(it.file.fileName))
                         }
                     }
                 }

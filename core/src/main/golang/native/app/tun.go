@@ -2,13 +2,26 @@ package app
 
 import (
 	"net"
+	"sync/atomic"
 	"syscall"
 
 	"cfa/native/platform"
 )
 
-var markSocketImpl func(fd int)
-var querySocketUidImpl func(protocol int, source, target string) int
+var (
+	markSocketImpl     func(fd int)
+	querySocketUidImpl func(protocol int, source, target string) int
+	hasMarkSocket      atomic.Bool
+	hasQueryUid        atomic.Bool
+)
+
+func HasMarkSocket() bool {
+	return hasMarkSocket.Load()
+}
+
+func HasQueryUid() bool {
+	return hasQueryUid.Load()
+}
 
 func MarkSocket(fd int) {
 	markSocketImpl(fd)
@@ -34,16 +47,21 @@ func QuerySocketUid(source, target net.Addr) int {
 }
 
 func ApplyTunContext(markSocket func(fd int), querySocketUid func(int, string, string) int) {
-	if markSocket == nil {
+	hasMark := markSocket != nil
+	hasQuery := querySocketUid != nil
+
+	if !hasMark {
 		markSocket = func(fd int) {}
 	}
 
-	if querySocketUid == nil {
+	if !hasQuery {
 		querySocketUid = func(int, string, string) int { return -1 }
 	}
 
 	markSocketImpl = markSocket
 	querySocketUidImpl = querySocketUid
+	hasMarkSocket.Store(hasMark)
+	hasQueryUid.Store(hasQuery)
 }
 
 func init() {

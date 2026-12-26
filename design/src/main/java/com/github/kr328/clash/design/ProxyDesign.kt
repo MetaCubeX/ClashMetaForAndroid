@@ -46,6 +46,9 @@ class ProxyDesign(
     private val menu: ProxyMenu by lazy {
         ProxyMenu(context, binding.menuView, overrideMode, uiStore, requests) {
             config.proxyLine = uiStore.proxyLine
+            if (binding.pagesView.adapter != null) {
+                adapter.onLayoutModeChanged()
+            }
         }
     }
 
@@ -53,6 +56,8 @@ class ProxyDesign(
         get() = binding.pagesView.adapter!! as ProxyPageAdapter
 
     private var horizontalScrolling = false
+    private var lastFabHidden: Boolean? = null
+    private var lastUrlTestingVisible: Boolean? = null
     private val verticalBottomScrolled: Boolean
         get() = adapter.states[binding.pagesView.currentItem].bottom
     private var urlTesting: Boolean
@@ -62,6 +67,9 @@ class ProxyDesign(
         }
 
     override val root: View = binding.root
+
+    val currentGroupIndex: Int
+        get() = if (binding.pagesView.adapter != null) binding.pagesView.currentItem else 0
 
     suspend fun updateGroup(
         position: Int,
@@ -78,7 +86,7 @@ class ProxyDesign(
     }
 
     suspend fun requestRedrawVisible() {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.Main.immediate) {
             adapter.requestRedrawVisible()
         }
     }
@@ -107,11 +115,18 @@ class ProxyDesign(
             binding.pagesView.visibility = View.GONE
             binding.urlTestFloatView.visibility = View.GONE
         } else {
+            val headerBg = context.resolveThemedColor(android.R.attr.windowBackground)
+            binding.tabLayoutView.setBackgroundColor(headerBg)
+            binding.elevationView.setBackgroundColor(headerBg)
+
             binding.urlTestFloatView.supportImageTintList = ColorStateList.valueOf(
                 context.resolveThemedColor(com.google.android.material.R.attr.colorOnPrimary)
             )
 
+            val initialPosition = groupNames.indexOf(uiStore.proxyLastGroup).coerceAtLeast(0)
+
             binding.pagesView.apply {
+                offscreenPageLimit = 1
                 adapter = ProxyPageAdapter(
                     surface,
                     config,
@@ -142,11 +157,8 @@ class ProxyDesign(
                 tab.text = groupNames[index]
             }.attach()
 
-            val initialPosition = groupNames.indexOf(uiStore.proxyLastGroup)
-
-            binding.pagesView.post {
-                if (initialPosition > 0)
-                    binding.pagesView.setCurrentItem(initialPosition, false)
+            if (initialPosition > 0) {
+                binding.pagesView.setCurrentItem(initialPosition, false)
             }
         }
     }
@@ -160,18 +172,26 @@ class ProxyDesign(
     }
 
     private fun updateUrlTestButtonStatus() {
-        if (verticalBottomScrolled || horizontalScrolling || urlTesting) {
-            binding.urlTestFloatView.hide()
-        } else {
-            binding.urlTestFloatView.show()
+        val shouldHideFab = verticalBottomScrolled || horizontalScrolling || urlTesting
+        if (lastFabHidden != shouldHideFab) {
+            lastFabHidden = shouldHideFab
+            if (shouldHideFab) {
+                binding.urlTestFloatView.hide()
+            } else {
+                binding.urlTestFloatView.show()
+            }
         }
 
-        if (urlTesting) {
-            binding.urlTestView.visibility = View.GONE
-            binding.urlTestProgressView.visibility = View.VISIBLE
-        } else {
-            binding.urlTestView.visibility = View.VISIBLE
-            binding.urlTestProgressView.visibility = View.GONE
+        val isTesting = urlTesting
+        if (lastUrlTestingVisible != isTesting) {
+            lastUrlTestingVisible = isTesting
+            if (isTesting) {
+                binding.urlTestView.visibility = View.GONE
+                binding.urlTestProgressView.visibility = View.VISIBLE
+            } else {
+                binding.urlTestView.visibility = View.VISIBLE
+                binding.urlTestProgressView.visibility = View.GONE
+            }
         }
     }
 }

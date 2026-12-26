@@ -1,19 +1,24 @@
 package com.github.kr328.clash
 
 import android.app.ActivityManager
+import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.getSystemService
+import com.github.kr328.clash.common.compat.applySystemBarColorsCompat
 import com.github.kr328.clash.common.compat.isAllowForceDarkCompat
 import com.github.kr328.clash.common.compat.isLightNavigationBarCompat
 import com.github.kr328.clash.common.compat.isLightStatusBarsCompat
 import com.github.kr328.clash.common.compat.isSystemBarsTranslucentCompat
 import com.github.kr328.clash.core.bridge.ClashException
 import com.github.kr328.clash.design.Design
+import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.model.DarkMode
 import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.design.ui.DayNight
@@ -23,19 +28,17 @@ import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.remote.Broadcasts
 import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.util.ActivityResultLifecycle
-import com.github.kr328.clash.util.ApplicationObserver
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
-import com.github.kr328.clash.design.R
 
 abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     CoroutineScope by MainScope(),
     Broadcasts.Observer {
-    
+
     protected val uiStore by lazy { UiStore(this) }
     protected val events = Channel<Event>(Channel.UNLIMITED)
     protected var activityStarted: Boolean = false
@@ -43,8 +46,12 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         get() = Remote.broadcasts.clashRunning
     protected var design: D? = null
         set(value) {
+            field?.cancel()
             field = value
             if (value != null) {
+                if (value.root.background == null) {
+                    value.root.setBackgroundColor(resolveThemedColor(android.R.attr.windowBackground))
+                }
                 setContentView(value.root)
             } else {
                 setContentView(View(this))
@@ -52,14 +59,39 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         }
 
     private var defer: suspend () -> Unit = {}
+    private var hasDefer = false
     private var deferRunning = false
+    private var recreating = false
     private val nextRequestKey = AtomicInteger(0)
     private var dayNight: DayNight = DayNight.Day
+    private var lastLaunchTarget: String? = null
+    private var lastLaunchTimeMs: Long = 0L
 
     protected abstract suspend fun main()
 
     fun defer(operation: suspend () -> Unit) {
         this.defer = operation
+        this.hasDefer = true
+    }
+
+    fun recreateOnce() {
+        if (recreating || isFinishing || isDestroyed) return
+        recreating = true
+        recreate()
+    }
+
+    protected fun startActivitySafe(intent: Intent) {
+        if (isFinishing || isDestroyed) return
+
+        val now = SystemClock.uptimeMillis()
+        val target = intent.component?.className ?: intent.action ?: intent.dataString
+        if (target != null && target == lastLaunchTarget && now - lastLaunchTimeMs < LAUNCH_DEBOUNCE_MS) {
+            return
+        }
+        lastLaunchTarget = target
+        lastLaunchTimeMs = now
+
+        startActivity(intent)
     }
 
     suspend fun <I, O> startActivityForResult(
@@ -78,24 +110,41 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     }
 
     suspend fun setContentDesign(design: D) {
-        suspendCoroutine<Unit> {
-            window.decorView.post {
-                this.design = design
-                it.resume(Unit)
+        withContext(Dispatchers.Main.immediate) {
+            if (!isDestroyed) {
+                this@BaseActivity.design = design
             }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        applyDayNight()
+        // Apply Day/Night theme BEFORE super.onCreate so PhoneWindow and DecorView resolve
+        // the exact opaque windowBackground on frame 0 without flashing or bleeding through.
+        val targetDayNight = queryDayNight()
+        setTheme(
+            when (targetDayNight) {
+                DayNight.Night -> R.style.AppThemeDark
+                DayNight.Day -> R.style.AppThemeLight
+            }
+        )
+        this.dayNight = targetDayNight
 
-        // Apply excludeFromRecents setting to all app tasks.
-        checkNotNull(getSystemService<ActivityManager>()).appTasks.forEach { task ->
-            task.setExcludeFromRecents(uiStore.hideFromRecents)
+        super.onCreate(savedInstanceState)
+        applyWindowAppearance()
+
+        // Apply excludeFromRecents only when the setting or task changes to avoid redundant Binder IPCs.
+        val excludeFromRecents = uiStore.hideFromRecents
+        val currentTaskId = taskId
+        if (lastExcludeFromRecents != excludeFromRecents || lastExcludeTaskId != currentTaskId) {
+            getSystemService<ActivityManager>()?.appTasks?.forEach { task ->
+                task.setExcludeFromRecents(excludeFromRecents)
+            }
+            lastExcludeFromRecents = excludeFromRecents
+            lastExcludeTaskId = currentTaskId
         }
 
-        launch {
+        // Start immediately on main so synchronous designs attach inside onCreate() on frame 0.
+        launch(Dispatchers.Main.immediate) {
             main()
         }
     }
@@ -121,6 +170,13 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     }
 
     override fun finish() {
+        if (!hasDefer) {
+            // Finish synchronously when no async cleanup is registered so Android 14+ predictive
+            // back and Activity transitions never leave an overlapping finishing window behind.
+            super.finish()
+            return
+        }
+
         if (deferRunning) return
         deferRunning = true
 
@@ -138,10 +194,10 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
+        // Android delivers onConfigurationChanged to every live Activity individually; only
+        // recreate this Activity to avoid an N*N recreate storm across the back stack.
         if (queryDayNight(newConfig) != dayNight) {
-            ApplicationObserver.createdActivities.forEach {
-                it.recreate()
-            }
+            recreateOnce()
         }
     }
 
@@ -150,7 +206,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     }
 
     override fun onSupportNavigateUp(): Boolean {
-        this.onBackPressed()
+        onBackPressedDispatcher.onBackPressed()
         return true
     }
 
@@ -196,18 +252,11 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         }
     }
 
-    private fun applyDayNight(config: Configuration = resources.configuration) {
-        val dayNight = queryDayNight(config)
-        when (dayNight) {
-            DayNight.Night -> theme.applyStyle(R.style.AppThemeDark, true)
-            DayNight.Day -> theme.applyStyle(R.style.AppThemeLight, true)
-        }
-
+    private fun applyWindowAppearance() {
+        window.setBackgroundDrawable(ColorDrawable(resolveThemedColor(android.R.attr.windowBackground)))
         window.isAllowForceDarkCompat = false
         window.isSystemBarsTranslucentCompat = true
-        
-        window.statusBarColor = resolveThemedColor(android.R.attr.statusBarColor)
-        window.navigationBarColor = resolveThemedColor(android.R.attr.navigationBarColor)
+        window.applySystemBarColorsCompat(this)
 
         if (Build.VERSION.SDK_INT >= 23) {
             window.isLightStatusBarsCompat = resolveThemedBoolean(android.R.attr.windowLightStatusBar)
@@ -216,8 +265,6 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         if (Build.VERSION.SDK_INT >= 27) {
             window.isLightNavigationBarCompat = resolveThemedBoolean(android.R.attr.windowLightNavigationBar)
         }
-
-        this.dayNight = dayNight
     }
 
     enum class Event {
@@ -230,5 +277,11 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         ProfileChanged,
         ProfileUpdateCompleted,
         ProfileUpdateFailed,
+    }
+
+    companion object {
+        private const val LAUNCH_DEBOUNCE_MS = 350L
+        private var lastExcludeFromRecents: Boolean? = null
+        private var lastExcludeTaskId: Int = -1
     }
 }

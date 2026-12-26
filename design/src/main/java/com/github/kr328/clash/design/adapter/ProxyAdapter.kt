@@ -16,7 +16,12 @@ class ProxyAdapter(
     var states: List<ProxyViewState> = emptyList()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        return Holder(ProxyView(config.context, config))
+        val view = ProxyView(config.context, config)
+        val holder = Holder(view)
+        view.setOnClickListener {
+            view.state?.proxy?.name?.let(clicked)
+        }
+        return holder
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -25,14 +30,9 @@ class ProxyAdapter(
         holder.view.apply {
             state = current
 
-            setOnClickListener {
-                clicked(current.proxy.name)
-            }
-
             val isSelector = selectable
-
-            isFocusable = isSelector
-            isClickable = isSelector
+            if (isFocusable != isSelector) isFocusable = isSelector
+            if (isClickable != isSelector) isClickable = isSelector
 
             current.update(true)
         }

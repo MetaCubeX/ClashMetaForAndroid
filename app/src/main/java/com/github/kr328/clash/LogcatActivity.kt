@@ -21,6 +21,7 @@ import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.log.LogcatFilter
 import com.github.kr328.clash.log.LogcatReader
 import com.github.kr328.clash.util.logsDir
+import com.github.kr328.clash.util.unbindServiceSilent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
@@ -46,16 +47,19 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
     }
 
     private suspend fun mainLocalFile(file: LogFile) {
-        val messages = try {
-            LogcatReader(this, file).readAll()
-        } catch (e: Exception) {
-            Log.e("Fail to read log file ${file.fileName}: ${e.message}")
-            return showInvalid()
-        }
-
         val design = LogcatDesign(this, false)
 
         setContentDesign(design)
+
+        val messages = try {
+            withContext(Dispatchers.IO) {
+                LogcatReader(this@LogcatActivity, file).readAll()
+            }
+        } catch (e: Exception) {
+            Log.e("Fail to read log file ${file.fileName}: ${e.message}")
+            showInvalid()
+            return finish()
+        }
 
         design.patchMessages(messages, 0, messages.size)
 
@@ -112,7 +116,7 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
                     when (it) {
                         LogcatDesign.Request.Close -> {
                             stopService(LogcatService::class.intent)
-                            startActivity(LogsActivity::class.intent)
+                            startActivitySafe(LogsActivity::class.intent)
                             finish()
                         }
                         else -> Unit
@@ -132,7 +136,8 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
     }
 
     override fun onDestroy() {
-        conn?.apply(this::unbindService)
+        conn?.also(this::unbindServiceSilent)
+        conn = null
 
         super.onDestroy()
     }
@@ -169,9 +174,11 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
                         it.writeHeader(file.date)
 
                         messages.forEachIndexed { idx, msg ->
-                            configure {
-                                isIndeterminate = false
-                                progress = idx
+                            if ((idx and 63) == 0 || idx == messages.lastIndex) {
+                                configure {
+                                    isIndeterminate = false
+                                    progress = idx + 1
+                                }
                             }
 
                             it.writeMessage(msg)

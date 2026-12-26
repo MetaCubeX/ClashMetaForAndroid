@@ -23,7 +23,10 @@ import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
 import com.github.kr328.clash.core.bridge.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -59,27 +62,27 @@ class MainActivity : BaseActivity<MainDesign>() {
                                 design.startClash()
                         }
                         MainDesign.Request.OpenProxy ->
-                            startActivity(ProxyActivity::class.intent)
+                            startActivitySafe(ProxyActivity::class.intent)
                         MainDesign.Request.OpenProfiles ->
-                            startActivity(ProfilesActivity::class.intent)
+                            startActivitySafe(ProfilesActivity::class.intent)
                         MainDesign.Request.OpenProviders ->
-                            startActivity(ProvidersActivity::class.intent)
+                            startActivitySafe(ProvidersActivity::class.intent)
                         MainDesign.Request.OpenLogs -> {
                             if (LogcatService.running) {
-                                startActivity(LogcatActivity::class.intent)
+                                startActivitySafe(LogcatActivity::class.intent)
                             } else {
-                                startActivity(LogsActivity::class.intent)
+                                startActivitySafe(LogsActivity::class.intent)
                             }
                         }
                         MainDesign.Request.OpenSettings ->
-                            startActivity(SettingsActivity::class.intent)
+                            startActivitySafe(SettingsActivity::class.intent)
                         MainDesign.Request.OpenHelp ->
-                            startActivity(HelpActivity::class.intent)
+                            startActivitySafe(HelpActivity::class.intent)
                         MainDesign.Request.OpenAbout ->
                             design.showAbout(queryAppVersionName())
                     }
                 }
-                if (clashRunning) {
+                if (clashRunning && activityStarted) {
                     ticker.onReceive {
                         design.fetchTraffic()
                     }
@@ -91,18 +94,24 @@ class MainActivity : BaseActivity<MainDesign>() {
     private suspend fun MainDesign.fetch() {
         setClashRunning(clashRunning)
 
-        val state = withClash {
-            queryTunnelState()
-        }
-        val providers = withClash {
-            queryProviders()
-        }
+        coroutineScope {
+            val clashDeferred = async {
+                withClash {
+                    queryTunnelState() to queryProviders()
+                }
+            }
+            val profileDeferred = async {
+                withProfile {
+                    queryActive()?.name
+                }
+            }
 
-        setMode(state.mode)
-        setHasProviders(providers.isNotEmpty())
+            val (state, providers) = clashDeferred.await()
+            val profileName = profileDeferred.await()
 
-        withProfile {
-            setProfileName(queryActive()?.name)
+            setMode(state.mode)
+            setHasProviders(providers.isNotEmpty())
+            setProfileName(profileName)
         }
     }
 
@@ -150,24 +159,30 @@ class MainActivity : BaseActivity<MainDesign>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val requestPermissionLauncher =
-                registerForActivityResult(RequestPermission()
-                ) { isGranted: Boolean ->
-                }
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    android.Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            registerForActivityResult(RequestPermission()) { _ -> }
+                .launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
-        setupShortcuts()
+        launch(Dispatchers.IO) {
+            setupShortcutsIfNeeded()
+        }
     }
 
-    private fun setupShortcuts() {
+    private fun setupShortcutsIfNeeded() {
+        val hidden = uiStore.hideAppIcon
+        if (lastShortcutsHidden == hidden) return
+        lastShortcutsHidden = hidden
+        setupShortcuts(hidden)
+    }
+
+    private fun setupShortcuts(hideAppIcon: Boolean) {
         // Skip dynamic shortcut setup when the app icon is hidden.
-        if (uiStore.hideAppIcon) return
+        if (hideAppIcon) return
 
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or
             Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
@@ -210,5 +225,10 @@ class MainActivity : BaseActivity<MainDesign>() {
             .build()
 
         ShortcutManagerCompat.setDynamicShortcuts(this, listOf(toggle, start, stop))
+    }
+
+    companion object {
+        @Volatile
+        private var lastShortcutsHidden: Boolean? = null
     }
 }

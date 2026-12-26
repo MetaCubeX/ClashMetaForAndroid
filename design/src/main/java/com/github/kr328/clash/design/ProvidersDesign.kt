@@ -2,6 +2,7 @@ package com.github.kr328.clash.design
 
 import android.content.Context
 import android.view.View
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.github.kr328.clash.core.model.Provider
 import com.github.kr328.clash.design.adapter.ProviderAdapter
 import com.github.kr328.clash.design.databinding.DesignProvidersBinding
@@ -48,8 +49,12 @@ class ProvidersDesign(
 
         binding.activityBarLayout.applyFrom(context)
 
-        binding.mainList.recyclerList.bindAppBarElevation(binding.activityBarLayout)
-        binding.mainList.recyclerList.applyLinearAdapter(context, adapter)
+        binding.mainList.recyclerList.also {
+            it.bindAppBarElevation(binding.activityBarLayout)
+            it.applyLinearAdapter(context, adapter)
+            it.setHasFixedSize(true)
+            (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+        }
     }
 
     fun requestUpdateAll() {

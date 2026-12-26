@@ -9,7 +9,13 @@ import com.github.kr328.clash.design.view.ObservableScrollView
 private class AppBarElevationController(
     private val activityBar: ActivityBarLayout
 ) {
-    private var animator: ValueAnimator? = null
+    private val maxElevation = activityBar.context.getPixels(R.dimen.toolbar_elevation).toFloat()
+    private val animator = ValueAnimator().apply {
+        duration = 150L
+        addUpdateListener {
+            activityBar.elevation = it.animatedValue as Float
+        }
+    }
 
     var elevated: Boolean = false
         set(value) {
@@ -18,25 +24,9 @@ private class AppBarElevationController(
 
             field = value
 
-            animator?.end()
-
-            animator = if (value) {
-                ValueAnimator.ofFloat(
-                    activityBar.elevation,
-                    activityBar.context.getPixels(R.dimen.toolbar_elevation).toFloat()
-                )
-            } else {
-                ValueAnimator.ofFloat(
-                    activityBar.elevation,
-                    0f
-                )
-            }.apply {
-                addUpdateListener {
-                    activityBar.elevation = it.animatedValue as Float
-                }
-
-                start()
-            }
+            animator.cancel()
+            animator.setFloatValues(activityBar.elevation, if (value) maxElevation else 0f)
+            animator.start()
         }
 }
 
