@@ -45,7 +45,7 @@ class ProxyViewState(
                     subtitle = if (link.now.isEmpty()) {
                         proxy.type
                     } else {
-                        "%s · %s".format(proxy.type, link.now)
+                        "%s · %s".format(proxy.type, compactTargetName(proxy.name, link.now))
                     }
                 }
             }
@@ -140,5 +140,46 @@ class ProxyViewState(
         lastFrameTime = frameTime
 
         return invalidate
+    }
+
+    companion object {
+        private val TOKEN_SEPARATORS = charArrayOf('-', ' ', '|', '/', '_')
+        private val TRIM_SEPARATORS = charArrayOf('-', ' ', '|', '/', '_', '·', '(', ')')
+
+        /**
+         * Strips leading cloud/region tokens from [targetName] when they already appear
+         * verbatim in [groupName] (e.g. "TW 台湾(AWS)" + "AWS 台湾-Hy2" -> "Hy2",
+         * "GCP 自动选择" + "GCP 香港-Hy2" -> "香港-Hy2"), always keeping at least the
+         * final distinguishing token.
+         */
+        private fun compactTargetName(groupName: String, targetName: String): String {
+            if (groupName.isEmpty() || targetName.isEmpty()) return targetName
+
+            val tokens = targetName.split(*TOKEN_SEPARATORS)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            if (tokens.size <= 1) return targetName
+
+            var drop = 0
+            while (drop < tokens.size - 1) {
+                val token = tokens[drop]
+                if (token.length >= 2 && groupName.contains(token, ignoreCase = true)) {
+                    drop++
+                } else {
+                    break
+                }
+            }
+            if (drop == 0) return targetName
+
+            var cursor = 0
+            for (i in 0 until drop) {
+                val pos = targetName.indexOf(tokens[i], cursor)
+                if (pos < 0) return targetName
+                cursor = pos + tokens[i].length
+            }
+
+            val compacted = targetName.substring(cursor).trimStart(*TRIM_SEPARATORS)
+            return compacted.ifEmpty { targetName }
+        }
     }
 }
