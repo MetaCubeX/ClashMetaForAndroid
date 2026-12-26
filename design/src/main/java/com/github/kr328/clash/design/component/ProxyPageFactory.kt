@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.view.VerticalScrollableHost
 
 class ProxyPageFactory(private val config: ProxyViewConfig) {
@@ -16,12 +17,17 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
         setMaxRecycledViews(0, 48)
     }
 
+    fun clearPool() {
+        childrenPool.clear()
+    }
+
     fun newInstance(): Holder {
         val root = VerticalScrollableHost(config.context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            setBackgroundColor(config.context.resolveThemedColor(android.R.attr.windowBackground))
         }
 
         val recyclerView = RecyclerView(config.context).apply {

@@ -22,14 +22,14 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
                 events.onReceive {
                     when (it) {
                         Event.ClashStart, Event.ClashStop, Event.ServiceRecreated ->
-                            recreate()
+                            recreateOnce()
                         else -> Unit
                     }
                 }
                 design.requests.onReceive {
                     when (it) {
                         NetworkSettingsDesign.Request.StartAccessControlList ->
-                            startActivity(AccessControlActivity::class.intent)
+                            startActivitySafe(AccessControlActivity::class.intent)
                     }
                 }
             }

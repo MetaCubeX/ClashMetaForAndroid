@@ -1,6 +1,5 @@
 package com.github.kr328.clash
 
-import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.design.ProvidersDesign
 import com.github.kr328.clash.design.util.showExceptionToast
@@ -28,9 +27,7 @@ class ProvidersActivity : BaseActivity<ProvidersDesign>() {
                             val newList = withClash { queryProviders().sorted() }
 
                             if (newList != providers) {
-                                startActivity(ProvidersActivity::class.intent)
-
-                                finish()
+                                recreateOnce()
                             }
                         }
                         else -> Unit

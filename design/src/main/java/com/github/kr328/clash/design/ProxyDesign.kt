@@ -46,6 +46,9 @@ class ProxyDesign(
     private val menu: ProxyMenu by lazy {
         ProxyMenu(context, binding.menuView, overrideMode, uiStore, requests) {
             config.proxyLine = uiStore.proxyLine
+            if (binding.pagesView.adapter != null) {
+                adapter.onLayoutModeChanged()
+            }
         }
     }
 

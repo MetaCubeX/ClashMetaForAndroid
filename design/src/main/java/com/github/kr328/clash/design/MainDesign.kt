@@ -28,6 +28,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     private val binding = DesignMainBinding
         .inflate(context.layoutInflater, context.root, false)
 
+    private var aboutDialog: AlertDialog? = null
+
     override val root: View
         get() = binding.root
 
@@ -68,13 +70,21 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {
+            if (aboutDialog?.isShowing == true) return@withContext
+
             val binding = DesignAboutBinding.inflate(context.layoutInflater).apply {
                 this.versionName = versionName
             }
 
-            AlertDialog.Builder(context)
+            val dialog = AlertDialog.Builder(context)
                 .setView(binding.root)
                 .show()
+            dialog.setOnDismissListener {
+                if (aboutDialog === dialog) {
+                    aboutDialog = null
+                }
+            }
+            aboutDialog = dialog
         }
     }
 

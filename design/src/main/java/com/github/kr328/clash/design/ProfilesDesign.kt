@@ -48,6 +48,7 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
             adapter.states.allUpdating = value
         }
     private val rotateAnimation : Animation = AnimationUtils.loadAnimation(context, R.anim.rotate_infinite)
+    private var activeMenuDialog: Dialog? = null
 
     override val root: View
         get() = binding.root
@@ -90,6 +91,8 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
     }
 
     private fun showMenu(profile: Profile) {
+        if (activeMenuDialog?.isShowing == true) return
+
         val dialog = AppBottomSheetDialog(context)
 
         val binding = DialogProfilesMenuBinding
@@ -100,6 +103,12 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
         binding.profile = profile
 
         dialog.setContentView(binding.root)
+        dialog.setOnDismissListener {
+            if (activeMenuDialog === dialog) {
+                activeMenuDialog = null
+            }
+        }
+        activeMenuDialog = dialog
         dialog.show()
     }
 

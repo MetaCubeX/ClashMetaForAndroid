@@ -38,6 +38,8 @@ class AccessControlDesign(
         AccessControlMenu(context, binding.menuView, uiStore, requests)
     }
 
+    private var searchDialogOpen = false
+
     val apps: List<AppInfo>
         get() = adapter.apps
 
@@ -71,10 +73,13 @@ class AccessControlDesign(
         }
 
         binding.searchView.setOnClickListener {
+            if (searchDialogOpen) return@setOnClickListener
+            searchDialogOpen = true
             launch {
                 try {
                     requestSearch()
                 } finally {
+                    searchDialogOpen = false
                     withContext(NonCancellable) {
                         rebindAll()
                     }

@@ -62,22 +62,22 @@ class MainActivity : BaseActivity<MainDesign>() {
                                 design.startClash()
                         }
                         MainDesign.Request.OpenProxy ->
-                            startActivity(ProxyActivity::class.intent)
+                            startActivitySafe(ProxyActivity::class.intent)
                         MainDesign.Request.OpenProfiles ->
-                            startActivity(ProfilesActivity::class.intent)
+                            startActivitySafe(ProfilesActivity::class.intent)
                         MainDesign.Request.OpenProviders ->
-                            startActivity(ProvidersActivity::class.intent)
+                            startActivitySafe(ProvidersActivity::class.intent)
                         MainDesign.Request.OpenLogs -> {
                             if (LogcatService.running) {
-                                startActivity(LogcatActivity::class.intent)
+                                startActivitySafe(LogcatActivity::class.intent)
                             } else {
-                                startActivity(LogsActivity::class.intent)
+                                startActivitySafe(LogsActivity::class.intent)
                             }
                         }
                         MainDesign.Request.OpenSettings ->
-                            startActivity(SettingsActivity::class.intent)
+                            startActivitySafe(SettingsActivity::class.intent)
                         MainDesign.Request.OpenHelp ->
-                            startActivity(HelpActivity::class.intent)
+                            startActivitySafe(HelpActivity::class.intent)
                         MainDesign.Request.OpenAbout ->
                             design.showAbout(queryAppVersionName())
                     }

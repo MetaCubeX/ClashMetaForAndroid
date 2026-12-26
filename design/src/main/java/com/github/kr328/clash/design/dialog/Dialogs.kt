@@ -2,7 +2,9 @@ package com.github.kr328.clash.design.dialog
 
 import android.app.Dialog
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -14,6 +16,7 @@ import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.ui.Insets
 import com.github.kr328.clash.design.ui.Surface
 import com.github.kr328.clash.design.util.getPixels
+import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.resolveThemedResourceId
 import com.github.kr328.clash.design.util.setOnInsertsChangedListener
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -78,6 +81,7 @@ class FullScreenDialog(
         super.onCreate(savedInstanceState)
 
         window!!.apply {
+            setBackgroundDrawable(ColorDrawable(context.resolveThemedColor(android.R.attr.windowBackground)))
             isSystemBarsTranslucentCompat = true
 
             setLayout(
@@ -90,5 +94,12 @@ class FullScreenDialog(
                     surface.insets = it
             }
         }
+    }
+
+    override fun setContentView(view: View) {
+        if (view.background == null) {
+            view.setBackgroundColor(context.resolveThemedColor(android.R.attr.windowBackground))
+        }
+        super.setContentView(view)
     }
 }

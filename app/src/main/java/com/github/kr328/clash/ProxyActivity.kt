@@ -1,6 +1,5 @@
 package com.github.kr328.clash
 
-import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.design.ProxyDesign
@@ -43,9 +42,7 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                             }
 
                             if (newNames != names) {
-                                startActivity(ProxyActivity::class.intent)
-
-                                finish()
+                                recreateOnce()
                             }
                         }
                         else -> Unit
@@ -54,9 +51,7 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                 design.requests.onReceive {
                     when (it) {
                         ProxyDesign.Request.ReLaunch -> {
-                            startActivity(ProxyActivity::class.intent)
-
-                            finish()
+                            recreateOnce()
                         }
                         ProxyDesign.Request.ReloadAll -> {
                             // Load the currently visible group and its immediate neighbors first.

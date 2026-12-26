@@ -23,8 +23,9 @@ object ApplicationObserver {
             }
         }
 
-    val createdActivities: Set<Activity>
-        get() = _createdActivities
+    val createdActivities: List<Activity>
+        @Synchronized
+        get() = _createdActivities.toList()
 
     private val activityObserver = object : Application.ActivityLifecycleCallbacks {
         @Synchronized
