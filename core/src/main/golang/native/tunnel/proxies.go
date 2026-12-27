@@ -60,8 +60,15 @@ func QueryProxyGroupNames(excludeNotSelectable bool) []string {
 		return []string{}
 	}
 
-	global := tunnel.Proxies()["GLOBAL"].Adapter().(outboundgroup.ProxyGroup)
-	proxies := global.Providers()[0].Proxies()
+	p := tunnel.Proxies()["GLOBAL"]
+	if p == nil {
+		return []string{}
+	}
+	global, ok := p.Adapter().(outboundgroup.ProxyGroup)
+	if !ok {
+		return []string{}
+	}
+	proxies := global.Proxies()
 	result := make([]string, 0, len(proxies)+1)
 
 	if mode == tunnel.Global {
@@ -156,6 +163,7 @@ func PatchSelector(selector, name string) bool {
 
 	if err := s.Set(name); err != nil {
 		log.Warnln("Patch selector `%s`: %s", selector, err.Error())
+		return false
 	}
 
 	log.Infoln("Patch selector %s -> %s", selector, name)

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"syscall"
 
 	C "github.com/metacubex/mihomo/constant"
 	LC "github.com/metacubex/mihomo/listener/config"
@@ -31,7 +32,10 @@ func Start(fd int, stack, gateway, portal, dns string) (io.Closer, error) {
 		}
 		prefix, err := netip.ParsePrefix(gatewayStr)
 		if err != nil {
-			log.Errorln("TUN:", err)
+			log.Errorln("TUN: %v", err)
+			if fd >= 0 {
+				_ = syscall.Close(fd)
+			}
 			return nil, err
 		}
 
@@ -69,7 +73,7 @@ func Start(fd int, stack, gateway, portal, dns string) (io.Closer, error) {
 
 	listener, err := sing_tun.New(options, tunnel.Tunnel)
 	if err != nil {
-		log.Errorln("TUN:", err)
+		log.Errorln("TUN: %v", err)
 		return nil, err
 	}
 

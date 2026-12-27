@@ -2,16 +2,23 @@ package app
 
 import (
 	"net"
+	"sync/atomic"
 	"syscall"
 
 	"cfa/native/platform"
 )
 
-var markSocketImpl func(fd int)
-var querySocketUidImpl func(protocol int, source, target string) int
+type tunContext struct {
+	markSocket     func(fd int)
+	querySocketUid func(protocol int, source, target string) int
+}
+
+var currentTunContext atomic.Pointer[tunContext]
 
 func MarkSocket(fd int) {
-	markSocketImpl(fd)
+	if ctx := currentTunContext.Load(); ctx != nil && ctx.markSocket != nil {
+		ctx.markSocket(fd)
+	}
 }
 
 func QuerySocketUid(source, target net.Addr) int {
@@ -30,22 +37,22 @@ func QuerySocketUid(source, target net.Addr) int {
 		return platform.QuerySocketUidFromProcFs(source, target)
 	}
 
-	return querySocketUidImpl(protocol, source.String(), target.String())
+	ctx := currentTunContext.Load()
+	if ctx == nil || ctx.querySocketUid == nil {
+		return -1
+	}
+
+	return ctx.querySocketUid(protocol, source.String(), target.String())
 }
 
 func ApplyTunContext(markSocket func(fd int), querySocketUid func(int, string, string) int) {
-	if markSocket == nil {
-		markSocket = func(fd int) {}
+	if markSocket == nil && querySocketUid == nil {
+		currentTunContext.Store(nil)
+		return
 	}
 
-	if querySocketUid == nil {
-		querySocketUid = func(int, string, string) int { return -1 }
-	}
-
-	markSocketImpl = markSocket
-	querySocketUidImpl = querySocketUid
-}
-
-func init() {
-	ApplyTunContext(nil, nil)
+	currentTunContext.Store(&tunContext{
+		markSocket:     markSocket,
+		querySocketUid: querySocketUid,
+	})
 }

@@ -24,6 +24,13 @@ object Clash {
         encodeDefaults = false
     }
 
+    private val ApiJson = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+
+    private val RuleListSerializer = ListSerializer(RuleInfo.serializer())
+
     fun reset() {
         Bridge.nativeReset()
     }
@@ -79,11 +86,13 @@ object Clash {
             }
 
             override fun querySocketUid(protocol: Int, source: String, target: String): Int {
-                return querySocketUid(
-                    protocol,
-                    parseInetSocketAddress(source),
-                    parseInetSocketAddress(target)
-                )
+                return runCatching {
+                    querySocketUid(
+                        protocol,
+                        parseInetSocketAddress(source),
+                        parseInetSocketAddress(target)
+                    )
+                }.getOrElse { -1 }
             }
         })
     }
@@ -221,8 +230,8 @@ object Clash {
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {
         return Channel<LogMessage>(32).apply {
             Bridge.nativeSubscribeLogcat(object : LogcatInterface {
-                override fun received(jsonPayload: String) {
-                    trySend(Json.decodeFromString(LogMessage.serializer(), jsonPayload))
+                override fun received(jsonPayload: String): Boolean {
+                    return !trySend(Json.decodeFromString(LogMessage.serializer(), jsonPayload)).isClosed
                 }
             })
         }
@@ -256,5 +265,63 @@ object Clash {
 
     private fun parseAgeKeyPair(value: String): AgeKeyPair {
         return Json.Default.decodeFromString(AgeKeyPair.serializer(), value)
+    }
+
+    fun queryConnections(): ConnectionSnapshot {
+        return ApiJson.decodeFromString(
+            ConnectionSnapshot.serializer(),
+            Bridge.nativeQueryConnections()
+        )
+    }
+
+    fun closeConnection(id: String): Boolean {
+        return Bridge.nativeCloseConnection(id)
+    }
+
+    fun closeAllConnections() {
+        Bridge.nativeCloseAllConnections()
+    }
+
+    fun queryMemory(): CoreMemoryInfo {
+        return ApiJson.decodeFromString(
+            CoreMemoryInfo.serializer(),
+            Bridge.nativeQueryMemory()
+        )
+    }
+
+    fun queryRules(): List<RuleInfo> {
+        return ApiJson.decodeFromString(
+            RuleListSerializer,
+            Bridge.nativeQueryRules()
+        )
+    }
+
+    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
+        return Bridge.nativeSetRuleDisabled(index, disabled)
+    }
+
+    fun flushDnsCache() {
+        Bridge.nativeFlushDnsCache()
+    }
+
+    fun flushFakeIpCache(): String? {
+        return Bridge.nativeFlushFakeIpCache()
+    }
+
+    fun updateGeoDatabases(): CompletableDeferred<Unit> {
+        return CompletableDeferred<Unit>().apply {
+            Bridge.nativeUpdateGeoDatabases(this)
+        }
+    }
+
+    fun queryDns(name: String, qType: String): DnsQueryResult {
+        return ApiJson.decodeFromString(
+            DnsQueryResult.serializer(),
+            Bridge.nativeQueryDns(name, qType)
+        )
+    }
+
+    fun unfixProxy(group: String): Boolean {
+        return Bridge.nativeUnfixProxy(group)
     }
 }

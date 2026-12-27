@@ -5,9 +5,12 @@ import "C"
 
 import (
 	"runtime"
+	"runtime/debug"
 	"unsafe"
 
 	"cfa/native/config"
+
+	"github.com/metacubex/mihomo/component/geodata"
 )
 
 type remoteValidCallback struct {
@@ -34,7 +37,12 @@ func fetchAndValid(callback unsafe.Pointer, path, url C.c_string, force C.int) {
 
 		C.release_object(callback)
 
+		if config.IsDefaultLoaded() {
+			geodata.ClearGeoSiteCache()
+			geodata.ClearGeoIPCache()
+		}
 		runtime.GC()
+		debug.FreeOSMemory()
 	}(C.GoString(path), C.GoString(url), callback)
 }
 

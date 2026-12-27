@@ -57,6 +57,18 @@ object Bridge {
     external fun nativeToPublicKeys(secretKeys: String): String?
     external fun nativeVerityPublicKeys(publicKeys: String): Boolean
 
+    external fun nativeQueryConnections(): String
+    external fun nativeCloseConnection(id: String): Boolean
+    external fun nativeCloseAllConnections()
+    external fun nativeQueryMemory(): String
+    external fun nativeQueryRules(): String
+    external fun nativeSetRuleDisabled(index: Int, disabled: Boolean): Boolean
+    external fun nativeFlushDnsCache()
+    external fun nativeFlushFakeIpCache(): String?
+    external fun nativeUpdateGeoDatabases(completable: CompletableDeferred<Unit>)
+    external fun nativeQueryDns(name: String, qType: String): String
+    external fun nativeUnfixProxy(group: String): Boolean
+
     private external fun nativeInit(home: String, versionName: String, sdkVersion: Int)
 
     init {

@@ -9,7 +9,6 @@ import (
 	U "net/url"
 	"os"
 	P "path"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -179,8 +178,6 @@ func FetchAndValid(
 		reportSubscriptionInfo(header, reportStatus)
 	}
 
-	defer runtime.GC()
-
 	rawCfg, err := UnmarshalAndPatch(path)
 	if err != nil {
 		return err
@@ -253,6 +250,8 @@ func FetchAndValid(
 	}
 
 	destroyProviders(cfg)
+	rawCfg = nil
+	cfg = nil
 
 	return nil
 }

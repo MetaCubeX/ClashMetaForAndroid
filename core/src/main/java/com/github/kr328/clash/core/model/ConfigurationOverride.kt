@@ -62,11 +62,38 @@ data class ConfigurationOverride(
     @SerialName("geodata-mode")
     var geodataMode: Boolean? = null,
 
+    @SerialName("geodata-loader")
+    var geodataLoader: String? = null,
+
+    @SerialName("geosite-matcher")
+    var geositeMatcher: String? = null,
+
+    @SerialName("geo-auto-update")
+    var geoAutoUpdate: Boolean? = null,
+
+    @SerialName("geo-update-interval")
+    var geoUpdateInterval: Int? = null,
+
     @SerialName("tcp-concurrent")
     var tcpConcurrent: Boolean? = null,
 
     @SerialName("find-process-mode")
     var findProcessMode: FindProcessMode? = null,
+
+    @SerialName("global-ua")
+    var globalUA: String? = null,
+
+    @SerialName("etag-support")
+    var etagSupport: Boolean? = null,
+
+    @SerialName("keep-alive-idle")
+    var keepAliveIdle: Int? = null,
+
+    @SerialName("keep-alive-interval")
+    var keepAliveInterval: Int? = null,
+
+    @SerialName("disable-keep-alive")
+    var disableKeepAlive: Boolean? = null,
 
     @SerialName("dns")
     val dns: Dns = Dns(),
@@ -79,6 +106,9 @@ data class ConfigurationOverride(
 
     @SerialName("geox-url")
     val geoxurl: GeoXUrl = GeoXUrl(),
+
+    @SerialName("experimental")
+    val experimental: Experimental = Experimental(),
 ) : Parcelable {
     @Serializable
     data class Dns(
@@ -94,14 +124,35 @@ data class ConfigurationOverride(
         @SerialName("ipv6")
         var ipv6: Boolean? = null,
 
+        @SerialName("ipv6-timeout")
+        var ipv6Timeout: Int? = null,
+
         @SerialName("use-hosts")
         var useHosts: Boolean? = null,
+
+        @SerialName("use-system-hosts")
+        var useSystemHosts: Boolean? = null,
+
+        @SerialName("respect-rules")
+        var respectRules: Boolean? = null,
+
+        @SerialName("cache-algorithm")
+        var cacheAlgorithm: String? = null,
+
+        @SerialName("cache-max-size")
+        var cacheMaxSize: Int? = null,
 
         @SerialName("enhanced-mode")
         var enhancedMode: DnsEnhancedMode? = null,
 
         @SerialName("nameserver")
         var nameServer: List<String>? = null,
+
+        @SerialName("direct-nameserver")
+        var directNameServer: List<String>? = null,
+
+        @SerialName("proxy-server-nameserver")
+        var proxyServerNameServer: List<String>? = null,
 
         @SerialName("fallback")
         var fallback: List<String>? = null,
@@ -217,6 +268,21 @@ data class ConfigurationOverride(
 
         @SerialName("geosite")
         var geosite: String? = null,
+
+        @SerialName("asn")
+        var asn: String? = null,
+    )
+
+    @Serializable
+    data class Experimental(
+        @SerialName("quic-go-disable-gso")
+        var quicGoDisableGso: Boolean? = null,
+
+        @SerialName("quic-go-disable-ecn")
+        var quicGoDisableEcn: Boolean? = null,
+
+        @SerialName("dialer-ip4p-convert")
+        var dialerIp4pConvert: Boolean? = null,
     )
 
     @Serializable

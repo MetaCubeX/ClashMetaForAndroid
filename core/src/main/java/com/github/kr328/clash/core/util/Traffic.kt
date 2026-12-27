@@ -1,6 +1,7 @@
 package com.github.kr328.clash.core.util
 
 import com.github.kr328.clash.core.model.Traffic
+import java.util.Locale
 
 fun Traffic.trafficUpload(): String {
     return trafficString(scaleTraffic(this ushr 32))
@@ -19,23 +20,23 @@ fun Traffic.trafficTotal(): String {
 
 private fun trafficString(scaled: Long): String {
     return when {
-        scaled > 1024 * 1024 * 1024 * 100L -> {
+        scaled >= 1024L * 1024L * 1024L * 100L -> {
             val data = scaled / 1024 / 1024 / 1024
 
-            String.format("%.2f GiB", data.toFloat() / 100)
+            String.format(Locale.US, "%.2f GiB", data.toFloat() / 100)
         }
-        scaled > 1024 * 1024 * 100L -> {
+        scaled >= 1024L * 1024L * 100L -> {
             val data = scaled / 1024 / 1024
 
-            String.format("%.2f MiB", data.toFloat() / 100)
+            String.format(Locale.US, "%.2f MiB", data.toFloat() / 100)
         }
-        scaled > 1024 * 100L -> {
+        scaled >= 1024L * 100L -> {
             val data = scaled / 1024
 
-            String.format("%.2f KiB", data.toFloat() / 100)
+            String.format(Locale.US, "%.2f KiB", data.toFloat() / 100)
         }
         else -> {
-            "$scaled Bytes"
+            "${scaled / 100L} Bytes"
         }
     }
 }
@@ -45,10 +46,10 @@ private fun scaleTraffic(value: Long): Long {
     val data = value and 0x3FFFFFFF
 
     return when (type) {
-        0L -> data
-        1L -> data * 1024
-        2L -> data * 1024 * 1024
-        3L -> data * 1024 * 1024 * 1024
+        0L -> data * 100L
+        1L -> data * 1024L
+        2L -> data * 1024L * 1024L
+        3L -> data * 1024L * 1024L * 1024L
         else -> throw IllegalArgumentException("invalid value type")
     }
 }

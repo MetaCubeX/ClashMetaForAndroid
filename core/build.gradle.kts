@@ -1,6 +1,8 @@
 import android.databinding.tool.ext.capitalizeUS
 import com.github.kr328.golang.GolangBuildTask
 import com.github.kr328.golang.GolangPlugin
+import java.text.SimpleDateFormat
+import java.util.Date
 
 plugins {
     kotlin("android")
@@ -10,6 +12,32 @@ plugins {
 }
 
 val golangSource = file("src/main/golang/native")
+
+fun resolveCoreVersion(): String {
+    val clashDir = file("src/foss/golang/clash")
+    fun runGit(vararg args: String): String? = runCatching {
+        val proc = ProcessBuilder(listOf("git") + args)
+            .directory(clashDir)
+            .redirectErrorStream(true)
+            .start()
+        val out = proc.inputStream.bufferedReader().readText().trim()
+        if (proc.waitFor() == 0 && out.isNotEmpty()) out else null
+    }.getOrNull()
+
+    val commitHash = runGit("log", "-1", "--format=%H")?.take(7) ?: "unknown"
+    val branch = runGit("branch", "-r", "--contains", commitHash)
+        ?.lineSequence()
+        ?.firstOrNull()
+        ?.trim()
+        ?.removePrefix("origin/")
+        ?.replace(Regex("\\s+"), "")
+        ?.takeIf { it.isNotEmpty() }
+        ?: "Meta"
+    val compileDate = SimpleDateFormat("yyMMdd").format(Date())
+    return "${branch}_${commitHash}_${compileDate}".replace(Regex("\\s+"), "")
+}
+
+val resolvedCoreVersion = resolveCoreVersion()
 
 golang {
     sourceSets {
@@ -29,6 +57,10 @@ golang {
 }
 
 android {
+    defaultConfig {
+        buildConfigField("String", "CORE_VERSION", "\"$resolvedCoreVersion\"")
+    }
+
     productFlavors {
         all {
             externalNativeBuild {

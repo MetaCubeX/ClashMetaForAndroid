@@ -10,6 +10,8 @@
 
 #include "version.h" // 添加当前编译core版本号变量
 
+static jclass c_clash_exception;
+
 
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeInit(JNIEnv *env, jobject thiz,
@@ -125,7 +127,9 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeStartTun(JNIEnv *env, jobje
     scoped_string _dns = get_string(dns);
     jobject _interface = new_global(cb);
 
-    startTun(fd, _stack, _gateway, _portal, _dns, _interface);
+    if (startTun(fd, _stack, _gateway, _portal, _dns, _interface) != 0) {
+        (*env)->ThrowNew(env, c_clash_exception, "start tun failed");
+    }
 }
 
 JNIEXPORT void JNICALL
@@ -402,7 +406,6 @@ static jmethodID m_fetch_callback_report;
 static jmethodID m_fetch_callback_complete;
 static jmethodID m_open;
 static jmethodID m_get_message;
-static jclass c_clash_exception;
 static jclass c_content;
 static jobject o_unit;
 
@@ -414,6 +417,7 @@ static void call_tun_interface_mark_socket_impl(void *tun_interface, int fd) {
     (*env)->CallVoidMethod(env, (jobject) tun_interface,
                            (jmethodID) m_tun_interface_mark_socket,
                            (jint) fd);
+    jni_catch_exception(env);
 }
 
 static int call_tun_interface_query_socket_uid_impl(void *tun_interface, int protocol,
@@ -422,11 +426,30 @@ static int call_tun_interface_query_socket_uid_impl(void *tun_interface, int pro
 
     ATTACH_JNI();
 
-    return (*env)->CallIntMethod(env, (jobject) tun_interface,
-                                 (jmethodID) m_tun_interface_query_socket_uid,
-                                 (jint) protocol,
-                                 (jstring) new_string(source),
-                                 (jstring) new_string(target));
+    jstring j_source = new_string(source);
+    if (jni_catch_exception(env)) {
+        if (j_source != NULL)
+            (*env)->DeleteLocalRef(env, j_source);
+        return -1;
+    }
+    jstring j_target = new_string(target);
+    if (jni_catch_exception(env)) {
+        (*env)->DeleteLocalRef(env, j_source);
+        if (j_target != NULL)
+            (*env)->DeleteLocalRef(env, j_target);
+        return -1;
+    }
+    int uid = (*env)->CallIntMethod(env, (jobject) tun_interface,
+                                    (jmethodID) m_tun_interface_query_socket_uid,
+                                    (jint) protocol,
+                                    j_source,
+                                    j_target);
+    (*env)->DeleteLocalRef(env, j_source);
+    (*env)->DeleteLocalRef(env, j_target);
+    if (jni_catch_exception(env)) {
+        return -1;
+    }
+    return uid;
 }
 
 static void call_completable_complete_impl(void *completable, const char *exception) {
@@ -439,18 +462,34 @@ static void call_completable_complete_impl(void *completable, const char *except
                                   (jobject) completable,
                                   (jmethodID) m_completable_complete,
                                   (jobject) o_unit);
+        jni_catch_exception(env);
     } else {
+        jstring j_msg = new_string(exception);
+        if (jni_catch_exception(env)) {
+            if (j_msg != NULL)
+                (*env)->DeleteLocalRef(env, j_msg);
+            return;
+        }
         jthrowable _exception = (jthrowable)
                 (*env)->NewObject(env,
                                   (jclass) c_clash_exception,
                                   (jmethodID) m_clash_exception,
-                                  (jstring) new_string(exception)
+                                  j_msg
                 );
+        if (jni_catch_exception(env) || _exception == NULL) {
+            if (_exception != NULL)
+                (*env)->DeleteLocalRef(env, _exception);
+            (*env)->DeleteLocalRef(env, j_msg);
+            return;
+        }
 
         (*env)->CallBooleanMethod(env,
                                   (jobject) completable,
                                   (jmethodID) m_completable_complete_exceptionally,
                                   (jobject) _exception);
+        (*env)->DeleteLocalRef(env, _exception);
+        (*env)->DeleteLocalRef(env, j_msg);
+        jni_catch_exception(env);
     }
 }
 
@@ -460,11 +499,18 @@ static void call_fetch_callback_report_impl(void *fetch_callback, const char *st
     ATTACH_JNI();
 
     jstring _status_json = new_string(status_json);
+    if (jni_catch_exception(env)) {
+        if (_status_json != NULL)
+            (*env)->DeleteLocalRef(env, _status_json);
+        return;
+    }
 
     (*env)->CallVoidMethod(env,
                            (jobject) fetch_callback,
                            (jmethodID) m_fetch_callback_report,
                            (jstring) _status_json);
+    (*env)->DeleteLocalRef(env, _status_json);
+    jni_catch_exception(env);
 }
 
 static void call_fetch_callback_complete_impl(void *fetch_callback, const char *error) {
@@ -474,13 +520,22 @@ static void call_fetch_callback_complete_impl(void *fetch_callback, const char *
 
     jstring _error = NULL;
 
-    if (error != NULL)
+    if (error != NULL) {
         _error = new_string(error);
+        if (jni_catch_exception(env)) {
+            if (_error != NULL)
+                (*env)->DeleteLocalRef(env, _error);
+            return;
+        }
+    }
 
     (*env)->CallVoidMethod(env,
                            (jobject) fetch_callback,
                            (jmethodID) m_fetch_callback_complete,
                            (jstring) _error);
+    if (_error != NULL)
+        (*env)->DeleteLocalRef(env, _error);
+    jni_catch_exception(env);
 }
 
 static int call_logcat_interface_received_impl(void *callback, const char *payload) {
@@ -488,24 +543,46 @@ static int call_logcat_interface_received_impl(void *callback, const char *paylo
 
     ATTACH_JNI();
 
-    (*env)->CallVoidMethod(env,
-                           (jobject) callback,
-                           (jmethodID) m_logcat_interface_received,
-                           (jstring) new_string(payload));
+    jstring j_payload = new_string(payload);
+    if (jni_catch_exception(env) || j_payload == NULL) {
+        if (j_payload != NULL)
+            (*env)->DeleteLocalRef(env, j_payload);
+        return 1;
+    }
+    jboolean keep = (*env)->CallBooleanMethod(env,
+                                              (jobject) callback,
+                                              (jmethodID) m_logcat_interface_received,
+                                              j_payload);
+    (*env)->DeleteLocalRef(env, j_payload);
 
     if (jni_catch_exception(env)) {
         return 1;
     }
 
-    return 0;
+    return keep ? 0 : 1;
 }
 
 static int open_content_impl(const char *url, char *error, int error_length) {
     TRACE_METHOD();
 
+    if (error != NULL && error_length > 0) {
+        error[0] = '\0';
+    }
+
     ATTACH_JNI();
 
-    int fd = (*env)->CallStaticIntMethod(env, c_content, m_open, new_string(url));
+    jstring j_url = new_string(url);
+    if (jni_catch_exception(env)) {
+        if (j_url != NULL)
+            (*env)->DeleteLocalRef(env, j_url);
+        if (error != NULL && error_length > 0) {
+            strncpy(error, "unknown", (size_t) (error_length - 1));
+            error[error_length - 1] = '\0';
+        }
+        return -1;
+    }
+    int fd = (*env)->CallStaticIntMethod(env, c_content, m_open, j_url);
+    (*env)->DeleteLocalRef(env, j_url);
 
     if ((*env)->ExceptionCheck(env)) {
         jthrowable exception = (*env)->ExceptionOccurred(env);
@@ -517,14 +594,31 @@ static int open_content_impl(const char *url, char *error, int error_length) {
                 (jthrowable) exception,
                 (jmethodID) m_get_message
         );
-
-        if (message == NULL) {
-            strncpy(error, "unknown", error_length - 1);
-        } else {
-            scoped_string _message = get_string(message);
-
-            strncpy(error, _message, error_length - 1);
+        if (jni_catch_exception(env)) {
+            if (message != NULL)
+                (*env)->DeleteLocalRef(env, message);
+            message = NULL;
         }
+
+        if (error != NULL && error_length > 0) {
+            if (message == NULL) {
+                strncpy(error, "unknown", (size_t) (error_length - 1));
+            } else {
+                scoped_string _message = get_string(message);
+                jni_catch_exception(env);
+
+                if (_message == NULL) {
+                    strncpy(error, "unknown", (size_t) (error_length - 1));
+                } else {
+                    strncpy(error, _message, (size_t) (error_length - 1));
+                }
+            }
+            error[error_length - 1] = '\0';
+        }
+        if (message != NULL) {
+            (*env)->DeleteLocalRef(env, message);
+        }
+        (*env)->DeleteLocalRef(env, exception);
 
         return -1;
     }
@@ -573,7 +667,7 @@ JNI_OnLoad(JavaVM *vm, void *reserved) {
     m_completable_complete_exceptionally = find_method(c_completable, "completeExceptionally",
                                                        "(Ljava/lang/Throwable;)Z");
     m_logcat_interface_received = find_method(c_logcat_interface, "received",
-                                              "(Ljava/lang/String;)V");
+                                              "(Ljava/lang/String;)Z");
     m_clash_exception = find_method(_c_clash_exception, "<init>",
                                     "(Ljava/lang/String;)V");
     m_get_message = find_method(c_throwable, "getMessage",
@@ -608,4 +702,107 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeCoreVersion(JNIEnv *env, jo
     char* Version = make_String(GIT_VERSION);
 
     return new_string(Version);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryConnections(JNIEnv *env, jobject thiz) {
+    TRACE_METHOD();
+
+    scoped_string response = queryConnections();
+
+    return new_string(response);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeCloseConnection(JNIEnv *env, jobject thiz,
+                                                                     jstring id) {
+    TRACE_METHOD();
+
+    scoped_string _id = get_string(id);
+
+    return (jboolean) closeConnection(_id);
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeCloseAllConnections(JNIEnv *env, jobject thiz) {
+    TRACE_METHOD();
+
+    closeAllConnections();
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryMemory(JNIEnv *env, jobject thiz) {
+    TRACE_METHOD();
+
+    scoped_string response = queryMemory();
+
+    return new_string(response);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryRules(JNIEnv *env, jobject thiz) {
+    TRACE_METHOD();
+
+    scoped_string response = queryRules();
+
+    return new_string(response);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeSetRuleDisabled(JNIEnv *env, jobject thiz,
+                                                                     jint index, jboolean disabled) {
+    TRACE_METHOD();
+
+    return (jboolean) setRuleDisabled((int) index, (int) disabled);
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeFlushDnsCache(JNIEnv *env, jobject thiz) {
+    TRACE_METHOD();
+
+    flushDnsCache();
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeFlushFakeIpCache(JNIEnv *env, jobject thiz) {
+    TRACE_METHOD();
+
+    scoped_string response = flushFakeIpCache();
+    if (response == NULL)
+        return NULL;
+
+    return new_string(response);
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeUpdateGeoDatabases(JNIEnv *env, jobject thiz,
+                                                                        jobject completable) {
+    TRACE_METHOD();
+
+    jobject _completable = new_global(completable);
+
+    updateGeoDatabases(_completable);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryDns(JNIEnv *env, jobject thiz,
+                                                              jstring name, jstring qType) {
+    TRACE_METHOD();
+
+    scoped_string _name = get_string(name);
+    scoped_string _qType = get_string(qType);
+
+    scoped_string response = queryDns(_name, _qType);
+
+    return new_string(response);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeUnfixProxy(JNIEnv *env, jobject thiz,
+                                                                jstring group) {
+    TRACE_METHOD();
+
+    scoped_string _group = get_string(group);
+
+    return (jboolean) unfixProxy(_group);
 }

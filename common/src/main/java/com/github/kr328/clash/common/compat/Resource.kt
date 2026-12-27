@@ -9,8 +9,8 @@ import java.util.*
 val Configuration.preferredLocale: Locale
     get() {
         return if (Build.VERSION.SDK_INT >= 24) {
-            locales[0]
+            if (!locales.isEmpty) locales[0] else Locale.getDefault()
         } else {
-            locale
+            locale ?: Locale.getDefault()
         }
     }
