@@ -96,7 +96,10 @@ class TileService : TileService() {
                     currentProfile = ""
                 }
                 Intents.ACTION_PROFILE_LOADED -> {
-                    currentProfile = StatusClient(this@TileService).currentProfile() ?: ""
+                    val name = StatusClient(this@TileService).currentProfile()
+
+                    clashRunning = name != null
+                    currentProfile = name ?: ""
                 }
             }
 

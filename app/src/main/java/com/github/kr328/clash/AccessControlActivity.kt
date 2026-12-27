@@ -18,23 +18,43 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AccessControlActivity : BaseActivity<AccessControlDesign>() {
     override suspend fun main() {
         val service = ServiceStore(this)
 
-        val selected = withContext(Dispatchers.IO) {
-            service.accessControlPackages.toMutableSet()
+        val initial = withContext(Dispatchers.IO) {
+            service.accessControlPackages.toSet()
+        }
+        val selected = initial.toMutableSet()
+        var persisted = initial
+        var restarted = false
+
+        suspend fun persistIfChanged() {
+            val snapshot = selected.toSet()
+            if (snapshot == persisted) return
+            withContext(Dispatchers.IO) {
+                service.accessControlPackages = snapshot
+            }
+            persisted = snapshot
         }
 
         defer {
+            val snapshot = selected.toSet()
+            val changed = snapshot != initial || snapshot != persisted
             withContext(Dispatchers.IO) {
-                val changed = selected != service.accessControlPackages
-                service.accessControlPackages = selected
-                if (clashRunning && changed) {
+                if (snapshot != persisted) {
+                    service.accessControlPackages = snapshot
+                    persisted = snapshot
+                }
+                if (clashRunning && changed && !restarted) {
+                    restarted = true
                     stopClashService()
-                    while (clashRunning) {
-                        delay(200)
+                    withTimeoutOrNull(5_000L) {
+                        while (clashRunning) {
+                            delay(200)
+                        }
                     }
                     startClashService()
                 }
@@ -50,17 +70,22 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
         while (isActive) {
             select<Unit> {
                 events.onReceive {
-
+                    when (it) {
+                        Event.ActivityStop -> persistIfChanged()
+                        else -> Unit
+                    }
                 }
                 design.requests.onReceive {
                     when (it) {
                         AccessControlDesign.Request.ReloadApps -> {
-                            design.patchApps(loadApps(selected))
+                            val selectedSnapshot = selected.toSet()
+                            design.patchApps(loadApps(selectedSnapshot))
                         }
 
                         AccessControlDesign.Request.SelectAll -> {
+                            val appsSnapshot = design.apps
                             val all = withContext(Dispatchers.Default) {
-                                design.apps.map(AppInfo::packageName)
+                                appsSnapshot.map(AppInfo::packageName)
                             }
 
                             selected.clear()
@@ -76,8 +101,10 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
                         }
 
                         AccessControlDesign.Request.SelectInvert -> {
+                            val appsSnapshot = design.apps
+                            val selectedSnapshot = selected.toSet()
                             val all = withContext(Dispatchers.Default) {
-                                design.apps.map(AppInfo::packageName).toSet() - selected
+                                appsSnapshot.map(AppInfo::packageName).toSet() - selectedSnapshot
                             }
 
                             selected.clear()
@@ -91,7 +118,14 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
                             val data = clipboard?.primaryClip
 
                             if (data != null && data.itemCount > 0) {
-                                val packages = data.getItemAt(0).text.split("\n").toSet()
+                                val raw = data.getItemAt(0)
+                                    .coerceToText(this@AccessControlActivity)
+                                    ?.toString()
+                                    .orEmpty()
+                                val packages = raw.lineSequence()
+                                    .map(String::trim)
+                                    .filter(String::isNotEmpty)
+                                    .toSet()
                                 val all = design.apps.map(AppInfo::packageName).intersect(packages)
 
                                 selected.clear()

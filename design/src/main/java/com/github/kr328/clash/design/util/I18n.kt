@@ -75,7 +75,13 @@ fun Long.toBytesString(): String {
 }
 
 fun Double.toProgress(): Int {
-    return this.toInt()
+    if (isNaN() || isInfinite()) return 0
+    return this.toInt().coerceIn(0, 1000)
+}
+
+fun toProgress(used: Long, total: Long): Int {
+    if (total <= 0L || used <= 0L) return 0
+    return ((used.toDouble() * 1000.0) / total.toDouble()).toInt().coerceIn(0, 1000)
 }
 fun Long.toDateStr(): String {
     val simpleDateFormat =SimpleDateFormat("yyyy-MM-dd HH:mm:ss")

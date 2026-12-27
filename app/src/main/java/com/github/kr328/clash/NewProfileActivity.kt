@@ -22,6 +22,7 @@ import io.github.g00fy2.quickie.QRResult.QRMissingPermission
 import io.github.g00fy2.quickie.QRResult.QRSuccess
 import io.github.g00fy2.quickie.QRResult.QRUserCanceled
 import io.github.g00fy2.quickie.ScanQRCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -50,39 +51,45 @@ class NewProfileActivity : BaseActivity<NewProfileDesign>() {
                 design.requests.onReceive {
                     when (it) {
                         is NewProfileDesign.Request.Create -> {
-                            withProfile {
-                                val name = getString(R.string.new_profile)
+                            try {
+                                withProfile {
+                                    val name = getString(R.string.new_profile)
 
-                                val uuid: UUID? = when (val p = it.provider) {
-                                    is ProfileProvider.File ->
-                                        create(Profile.Type.File, name)
+                                    val uuid: UUID? = when (val p = it.provider) {
+                                        is ProfileProvider.File ->
+                                            create(Profile.Type.File, name)
 
-                                    is ProfileProvider.Url ->
-                                        create(Profile.Type.Url, name)
+                                        is ProfileProvider.Url ->
+                                            create(Profile.Type.Url, name)
 
-                                    is ProfileProvider.QR -> {
-                                        null
-                                    }
-
-                                    is ProfileProvider.External -> {
-                                        val data = p.get()
-
-                                        if (data != null) {
-                                            val (uri, initialName) = data
-
-                                            create(
-                                                Profile.Type.External,
-                                                initialName ?: name,
-                                                uri.toString()
-                                            )
-                                        } else {
+                                        is ProfileProvider.QR -> {
                                             null
                                         }
-                                    }
-                                }
 
-                                if (uuid != null)
-                                    launchProperties(uuid)
+                                        is ProfileProvider.External -> {
+                                            val data = p.get()
+
+                                            if (data != null) {
+                                                val (uri, initialName) = data
+
+                                                create(
+                                                    Profile.Type.External,
+                                                    initialName ?: name,
+                                                    uri.toString()
+                                                )
+                                            } else {
+                                                null
+                                            }
+                                        }
+                                    }
+
+                                    if (uuid != null)
+                                        launchProperties(uuid)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                design.showExceptionToast(e)
                             }
                         }
 
@@ -91,7 +98,11 @@ class NewProfileActivity : BaseActivity<NewProfileDesign>() {
                         }
 
                         is NewProfileDesign.Request.LaunchScanner -> {
-                            scanLauncher.launch(null)
+                            try {
+                                scanLauncher.launch(null)
+                            } catch (e: Exception) {
+                                design.showExceptionToast(e)
+                            }
                         }
                     }
                 }
@@ -106,7 +117,9 @@ class NewProfileActivity : BaseActivity<NewProfileDesign>() {
             null
         )
 
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(data))
+        runCatching {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(data))
+        }
     }
 
     private suspend fun launchProperties(uuid: UUID) {
@@ -175,7 +188,17 @@ class NewProfileActivity : BaseActivity<NewProfileDesign>() {
                     val url = result.content.rawValue
                         ?: result.content.rawBytes?.let { String(it) }.orEmpty()
 
-                    createProfileByQrCode(url)
+                    if (url.isBlank()) {
+                        design?.showExceptionToast(getString(R.string.invalid_url))
+                    } else {
+                        try {
+                            createProfileByQrCode(url)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            design?.showExceptionToast(e)
+                        }
+                    }
                 }
 
                 QRUserCanceled -> {}

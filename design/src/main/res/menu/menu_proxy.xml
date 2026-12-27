@@ -57,4 +57,7 @@
             </group>
         </menu>
     </item>
+    <item
+        android:id="@+id/unfix"
+        android:title="@string/unfix_proxy_group" />
 </menu>

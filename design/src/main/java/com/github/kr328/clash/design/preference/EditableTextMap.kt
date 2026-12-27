@@ -1,5 +1,6 @@
 package com.github.kr328.clash.design.preference
 
+import android.app.Activity
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -120,6 +121,10 @@ private suspend fun requestModelInputEntry(
     context: Context,
     title: CharSequence
 ): Pair<String, String>? {
+    if (context is Activity && (context.isFinishing || context.isDestroyed)) {
+        return null
+    }
+
     return suspendCancellableCoroutine { ctx ->
         val binding = DialogEditableMapTextFieldBinding
             .inflate(context.layoutInflater, context.root, false)
@@ -131,17 +136,21 @@ private suspend fun requestModelInputEntry(
                 val k = binding.keyView.text?.toString()?.trim() ?: ""
                 val v = binding.valueView.text?.toString()?.trim() ?: ""
 
-                if (k.isNotEmpty() && v.isNotEmpty()) {
+                if (k.isNotEmpty() && v.isNotEmpty() && ctx.isActive) {
                     ctx.resume(k to v)
                 }
             }
             .setView(binding.root)
             .create()
 
-        dialog.setOnCancelListener {
-            if (!ctx.isCompleted) {
+        dialog.setOnDismissListener {
+            if (ctx.isActive) {
                 ctx.resume(null)
             }
+        }
+
+        ctx.invokeOnCancellation {
+            dialog.dismiss()
         }
 
         dialog.show()

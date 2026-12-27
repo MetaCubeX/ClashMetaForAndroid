@@ -19,6 +19,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         OpenProxy,
         OpenProfiles,
         OpenProviders,
+        OpenConnections,
+        OpenCoreTools,
         OpenLogs,
         OpenSettings,
         OpenHelp,
@@ -27,6 +29,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     private val binding = DesignMainBinding
         .inflate(context.layoutInflater, context.root, false)
+
+    private var aboutDialog: AlertDialog? = null
 
     override val root: View
         get() = binding.root
@@ -68,13 +72,21 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {
+            if (!isContextAlive || aboutDialog?.isShowing == true) return@withContext
+
             val binding = DesignAboutBinding.inflate(context.layoutInflater).apply {
                 this.versionName = versionName
             }
 
-            AlertDialog.Builder(context)
+            val dialog = AlertDialog.Builder(context)
                 .setView(binding.root)
                 .show()
+            dialog.setOnDismissListener {
+                if (aboutDialog === dialog) {
+                    aboutDialog = null
+                }
+            }
+            aboutDialog = dialog
         }
     }
 
@@ -83,6 +95,11 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
         binding.colorClashStarted = context.resolveThemedColor(com.google.android.material.R.attr.colorPrimary)
         binding.colorClashStopped = context.resolveThemedColor(R.attr.colorClashStopped)
+
+        registerCleanup {
+            aboutDialog?.dismiss()
+            aboutDialog = null
+        }
     }
 
     fun request(request: Request) {

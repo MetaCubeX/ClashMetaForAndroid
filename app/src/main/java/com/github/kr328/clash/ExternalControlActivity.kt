@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import com.github.kr328.clash.common.constants.Intents
+import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.setUUID
 import com.github.kr328.clash.design.MainDesign
@@ -15,8 +16,10 @@ import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.stopClashService
 import com.github.kr328.clash.util.withProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.*
 import com.github.kr328.clash.design.R
@@ -33,24 +36,42 @@ class ExternalControlActivity : Activity(), CoroutineScope by MainScope() {
                 val url = uri.getQueryParameter("url") ?: return finish()
 
                 launch {
-                    val uuid = withProfile {
-                        val type = when (uri.getQueryParameter("type")?.lowercase(Locale.getDefault())) {
-                            "url" -> Profile.Type.Url
-                            "file" -> Profile.Type.File
-                            else -> Profile.Type.Url
+                    try {
+                        val uuid = withProfile {
+                            val type = when (uri.getQueryParameter("type")?.lowercase(Locale.getDefault())) {
+                                "url" -> Profile.Type.Url
+                                "file" -> Profile.Type.File
+                                else -> Profile.Type.Url
+                            }
+                            val name = uri.getQueryParameter("name") ?: getString(R.string.new_profile)
+
+                            val parsedInterval = uri.getQueryParameter("update-interval")?.toLongOrNull() ?: 0L
+                            val updateInterval = if (parsedInterval > 0) parsedInterval.coerceAtLeast(15L) else 0L
+                            val intervalMs = java.util.concurrent.TimeUnit.MINUTES.toMillis(updateInterval)
+
+                            create(type, name).also {
+                                patch(it, name, url, intervalMs, null)
+                            }
                         }
-                        val name = uri.getQueryParameter("name") ?: getString(R.string.new_profile)
-
-                        val parsedInterval = uri.getQueryParameter("update-interval")?.toLongOrNull() ?: 0L
-                        val updateInterval = if (parsedInterval > 0) parsedInterval.coerceAtLeast(15L) else 0L
-                        val intervalMs = java.util.concurrent.TimeUnit.MINUTES.toMillis(updateInterval)
-
-                        create(type, name).also {
-                            patch(it, name, url, intervalMs, null)
+                        if (!isFinishing && !isDestroyed) {
+                            startActivity(PropertiesActivity::class.intent.setUUID(uuid))
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("Import profile from external URI failed: ${e.message}", e)
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(
+                                this@ExternalControlActivity,
+                                e.message ?: getString(R.string.invalid_url),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } finally {
+                        if (!isFinishing && !isDestroyed) {
+                            finish()
                         }
                     }
-                    startActivity(PropertiesActivity::class.intent.setUUID(uuid))
-                    finish()
                 }
                 return
             }
@@ -98,6 +119,11 @@ class ExternalControlActivity : Activity(), CoroutineScope by MainScope() {
     private fun stopClash() {
         stopClashService()
         Toast.makeText(this, R.string.external_control_stopped, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onDestroy() {
+        cancel()
+        super.onDestroy()
     }
 
     override fun finish() {

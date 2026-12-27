@@ -33,9 +33,13 @@ class AccessControlDesign(
 
     private val adapter = AppAdapter(context, selected)
 
-    private val menu: AccessControlMenu by lazy {
+    private val menuDelegate = lazy {
         AccessControlMenu(context, binding.menuView, uiStore, requests)
     }
+    private val menu: AccessControlMenu by menuDelegate
+
+    private var searchDialogOpen = false
+    private var activeSearchDialog: FullScreenDialog? = null
 
     val apps: List<AppInfo>
         get() = adapter.apps
@@ -64,70 +68,104 @@ class AccessControlDesign(
         }
 
         binding.menuView.setOnClickListener {
-            menu.show()
+            if (isContextAlive) {
+                menu.show()
+            }
         }
 
         binding.searchView.setOnClickListener {
-            launch {
+            if (searchDialogOpen || !isContextAlive) return@setOnClickListener
+            searchDialogOpen = true
+            launch(Dispatchers.Main.immediate) {
                 try {
                     requestSearch()
                 } finally {
-                    withContext(NonCancellable) {
-                        rebindAll()
+                    searchDialogOpen = false
+                    if (isContextAlive) {
+                        withContext(NonCancellable) {
+                            rebindAll()
+                        }
                     }
                 }
             }
+        }
+
+        registerCleanup {
+            if (menuDelegate.isInitialized()) {
+                menu.dismiss()
+            }
+            activeSearchDialog?.dismiss()
+            activeSearchDialog = null
         }
     }
 
     private suspend fun requestSearch() {
-        coroutineScope {
-            val binding = DialogSearchBinding
-                .inflate(context.layoutInflater, context.root, false)
-            val adapter = AppAdapter(context, selected)
-            val dialog = FullScreenDialog(context)
-            val filter = Channel<Unit>(Channel.CONFLATED)
+        withContext(Dispatchers.Main.immediate) {
+            if (!isContextAlive) return@withContext
+            coroutineScope {
+                val binding = DialogSearchBinding
+                    .inflate(context.layoutInflater, context.root, false)
+                val adapter = AppAdapter(context, selected)
+                val dialog = FullScreenDialog(context)
+                val filter = Channel<Unit>(Channel.CONFLATED)
 
-            dialog.setContentView(binding.root)
+                dialog.setContentView(binding.root)
 
-            binding.surface = dialog.surface
-            binding.mainList.applyLinearAdapter(context, adapter)
-            binding.keywordView.addTextChangedListener {
-                filter.trySend(Unit)
-            }
-            binding.closeView.setOnClickListener {
-                dialog.dismiss()
-            }
+                binding.surface = dialog.surface
+                binding.mainList.applyLinearAdapter(context, adapter)
+                binding.keywordView.addTextChangedListener {
+                    filter.trySend(Unit)
+                }
+                binding.closeView.setOnClickListener {
+                    dialog.dismiss()
+                }
 
-            dialog.setOnDismissListener {
-                cancel()
-            }
+                dialog.setOnDismissListener {
+                    if (activeSearchDialog === dialog) {
+                        activeSearchDialog = null
+                    }
+                    cancel()
+                }
 
-            dialog.setOnShowListener {
-                binding.keywordView.requestTextInput()
-            }
+                dialog.setOnShowListener {
+                    binding.keywordView.requestTextInput()
+                }
 
-            dialog.show()
+                activeSearchDialog = dialog
+                dialog.show()
 
-            while (isActive) {
-                filter.receive()
+                try {
+                    while (isActive) {
+                        filter.receive()
 
-                val keyword = binding.keywordView.text?.toString() ?: ""
+                        val keyword = binding.keywordView.text?.toString() ?: ""
+                        val sourceApps = this@AccessControlDesign.apps
 
-                val apps: List<AppInfo> = if (keyword.isEmpty()) {
-                    emptyList()
-                } else {
-                    withContext(Dispatchers.Default) {
-                        apps.filter {
-                            it.label.contains(keyword, ignoreCase = true) ||
-                                    it.packageName.contains(keyword, ignoreCase = true)
+                        val apps: List<AppInfo> = if (keyword.isEmpty()) {
+                            emptyList()
+                        } else {
+                            withContext(Dispatchers.Default) {
+                                sourceApps.filter {
+                                    it.label.contains(keyword, ignoreCase = true) ||
+                                            it.packageName.contains(keyword, ignoreCase = true)
+                                }
+                            }
+                        }
+
+                        adapter.patchDataSet(adapter::apps, apps, false, AppInfo::packageName)
+
+                        delay(200)
+                    }
+                } finally {
+                    withContext(NonCancellable + Dispatchers.Main.immediate) {
+                        if (activeSearchDialog === dialog) {
+                            activeSearchDialog = null
+                        }
+                        if (dialog.isShowing) {
+                            dialog.dismiss()
                         }
                     }
                 }
-
-                adapter.patchDataSet(adapter::apps, apps, false, AppInfo::packageName)
-
-                delay(200)
             }
         }
     }

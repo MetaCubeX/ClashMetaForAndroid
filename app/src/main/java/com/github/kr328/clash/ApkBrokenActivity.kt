@@ -14,7 +14,9 @@ class ApkBrokenActivity : BaseActivity<ApkBrokenDesign>() {
         while (isActive) {
             val req = design.requests.receive()
 
-            startActivity(Intent(Intent.ACTION_VIEW).setData(Uri.parse(req.url)))
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW).setData(Uri.parse(req.url)))
+            }
         }
     }
 }

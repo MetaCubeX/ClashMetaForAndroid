@@ -21,13 +21,16 @@ import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.log.LogcatFilter
 import com.github.kr328.clash.log.LogcatReader
 import com.github.kr328.clash.util.logsDir
+import com.github.kr328.clash.util.unbindServiceSilent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.io.OutputStreamWriter
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 import com.github.kr328.clash.design.R
 
 class LogcatActivity : BaseActivity<LogcatDesign>() {
@@ -37,7 +40,10 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
         val fileName = intent?.fileName
 
         if (fileName != null) {
-            val file = LogFile.parseFromFileName(fileName) ?: return showInvalid()
+            val file = LogFile.parseFromFileName(fileName) ?: run {
+                showInvalid()
+                return finish()
+            }
 
             return mainLocalFile(file)
         }
@@ -48,9 +54,12 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
     private suspend fun mainLocalFile(file: LogFile) {
         val messages = try {
             LogcatReader(this, file).readAll()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Fail to read log file ${file.fileName}: ${e.message}")
-            return showInvalid()
+            showInvalid()
+            return finish()
         }
 
         val design = LogcatDesign(this, false)
@@ -69,21 +78,23 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
                     finish()
                 }
                 LogcatDesign.Request.Export -> {
-                    val output = startActivityForResult(
-                        ActivityResultContracts.CreateDocument("text/plain"),
-                        file.fileName
-                    )
+                    try {
+                        val output = startActivityForResult(
+                            ActivityResultContracts.CreateDocument("text/plain"),
+                            file.fileName
+                        )
 
-                    if (output != null) {
-                        try {
+                        if (output != null) {
                             withContext(Dispatchers.IO) {
                                 writeLogTo(messages, file, output)
                             }
 
                             design.showToast(R.string.file_exported, ToastDuration.Long)
-                        } catch (e: Exception) {
-                            design.showExceptionToast(e)
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        design.showExceptionToast(e)
                     }
                 }
                 else -> Unit
@@ -111,6 +122,8 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
                 design.requests.onReceive {
                     when (it) {
                         LogcatDesign.Request.Close -> {
+                            conn?.also(this@LogcatActivity::unbindServiceSilent)
+                            conn = null
                             stopService(LogcatService::class.intent)
                             startActivity(LogsActivity::class.intent)
                             finish()
@@ -132,32 +145,48 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
     }
 
     override fun onDestroy() {
-        conn?.apply(this::unbindService)
+        conn?.also(this::unbindServiceSilent)
+        conn = null
 
         super.onDestroy()
     }
 
     private suspend fun bindLogcatService(): LogcatService {
-        return suspendCoroutine { ctx ->
-            bindService(LogcatService::class.intent, object : ServiceConnection {
+        return suspendCancellableCoroutine { ctx ->
+            val connection = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                    val srv = service!!.queryLocalInterface("") as LogcatService
-
-                    ctx.resume(srv)
-
-                    conn = this
+                    val srv = service?.queryLocalInterface("") as? LogcatService
+                    if (srv != null && ctx.isActive) {
+                        ctx.resume(srv)
+                    }
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    conn = null
+                    if (conn === this) {
+                        conn = null
+                    }
                 }
-            }, Context.BIND_AUTO_CREATE)
+            }
+            conn = connection
+            ctx.invokeOnCancellation {
+                if (conn === connection) {
+                    conn = null
+                    unbindServiceSilent(connection)
+                }
+            }
+            val bound = bindService(LogcatService::class.intent, connection, Context.BIND_AUTO_CREATE)
+            if (!bound && ctx.isActive) {
+                conn = null
+                ctx.cancel()
+            }
         }
     }
 
     @Suppress("BlockingMethodInNonBlockingContext")
     private suspend fun writeLogTo(messages: List<LogMessage>, file: LogFile, uri: Uri) {
-        LogcatFilter(OutputStreamWriter(contentResolver.openOutputStream(uri)), this).use {
+        val outputStream = contentResolver.openOutputStream(uri)
+            ?: throw IOException("Unable to open output stream")
+        LogcatFilter(OutputStreamWriter(outputStream), this).use {
             withContext(Dispatchers.Main) {
                 withModelProgressBar {
                     configure {

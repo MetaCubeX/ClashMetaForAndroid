@@ -8,6 +8,7 @@ import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.util.withProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -16,6 +17,7 @@ import com.github.kr328.clash.design.R
 
 class PropertiesActivity : BaseActivity<PropertiesDesign>() {
     private var canceled: Boolean = false
+    private var exitConfirming: Boolean = false
     private lateinit var original: Profile
 
     override suspend fun main() {
@@ -70,14 +72,22 @@ class PropertiesActivity : BaseActivity<PropertiesDesign>() {
     }
 
     override fun onBackPressed() {
-        design?.apply {
-            launch {
-                if (!progressing) {
-                    if (original == profile || requestExitWithoutSaving())
-                        finish()
+        val currentDesign = design
+        if (currentDesign == null || !::original.isInitialized) {
+            return super.onBackPressed()
+        }
+        if (exitConfirming || currentDesign.progressing) return
+
+        exitConfirming = true
+        launch {
+            try {
+                if (original == currentDesign.profile || currentDesign.requestExitWithoutSaving()) {
+                    finish()
                 }
+            } finally {
+                exitConfirming = false
             }
-        } ?: return super.onBackPressed()
+        }
     }
 
     private suspend fun PropertiesDesign.verifyAndCommit() {
@@ -107,6 +117,8 @@ class PropertiesActivity : BaseActivity<PropertiesDesign>() {
                     setResult(RESULT_OK)
 
                     finish()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     showExceptionToast(e)
                 }

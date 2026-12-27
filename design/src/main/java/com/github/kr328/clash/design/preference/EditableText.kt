@@ -60,20 +60,27 @@ fun <T> PreferenceScreen.editableText(
             adapter.from(value.get())
         }
 
+        var dialogOpen = false
         impl.clicked {
+            if (dialogOpen) return@clicked
+            dialogOpen = true
             this@editableText.launch(Dispatchers.Main) {
-                val text = context.requestModelTextInput(
-                    initial = impl.text,
-                    title = impl.title,
-                    reset = context.getText(R.string.reset),
-                    hint = impl.title,
-                )
+                try {
+                    val text = context.requestModelTextInput(
+                        initial = impl.text,
+                        title = impl.title,
+                        reset = context.getText(R.string.reset),
+                        hint = impl.title,
+                    )
 
-                val newValue = withContext(Dispatchers.IO) {
-                    adapter.to(text).apply(value::set)
+                    val newValue = withContext(Dispatchers.IO) {
+                        adapter.to(text).apply(value::set)
+                    }
+
+                    impl.text = adapter.from(newValue)
+                } finally {
+                    dialogOpen = false
                 }
-
-                impl.text = adapter.from(newValue)
             }
         }
     }

@@ -36,27 +36,35 @@ class Resource<T> {
         resetIfMatched(v)
     }
 
-    @Synchronized
     private fun get(callback: Callback<T>) {
-        val v = value
+        val current = synchronized(this) {
+            val v = value
+            if (v == null) {
+                pending.add(callback)
+            }
+            v
+        }
 
-        if (v == null) {
-            pending.add(callback)
-        } else {
-            callback.accept(v)
+        if (current != null) {
+            callback.accept(current)
         }
     }
 
-    @Synchronized
     private fun setAndNotify(value: T?) {
-        this.value = value
+        val callbacks = synchronized(this) {
+            this.value = value
+
+            if (value != null && pending.isNotEmpty()) {
+                pending.toList().also { pending.clear() }
+            } else {
+                emptyList()
+            }
+        }
 
         if (value != null) {
-            pending.forEach {
+            callbacks.forEach {
                 it.accept(value)
             }
-
-            pending.clear()
         }
     }
 

@@ -13,12 +13,13 @@ import kotlinx.coroutines.selects.select
 
 class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
     override suspend fun main() {
+        val initialRunning = clashRunning
         val design = AppSettingsDesign(
             this,
             uiStore,
             ServiceStore(this),
             this,
-            clashRunning,
+            initialRunning,
             ::onHideIconChange,
         )
 
@@ -28,6 +29,11 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
             select<Unit> {
                 events.onReceive {
                     when (it) {
+                        Event.ActivityStart -> {
+                            if (clashRunning != initialRunning) {
+                                recreate()
+                            }
+                        }
                         Event.ClashStart, Event.ClashStop, Event.ServiceRecreated ->
                             recreate()
                         else -> Unit

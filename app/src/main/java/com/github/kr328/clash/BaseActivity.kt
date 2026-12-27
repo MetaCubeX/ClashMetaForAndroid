@@ -69,9 +69,11 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
         val requestKey = nextRequestKey.getAndIncrement().toString()
 
         ActivityResultLifecycle().use { lifecycle, start ->
-            suspendCoroutine { c ->
+            suspendCancellableCoroutine { c ->
                 activityResultRegistry.register(requestKey, lifecycle, contracts) {
-                    c.resume(it)
+                    if (c.isActive) {
+                        c.resume(it)
+                    }
                 }.apply { start() }.launch(input)
             }
         }

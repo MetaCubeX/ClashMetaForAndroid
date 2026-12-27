@@ -100,7 +100,7 @@
                 android:layout_height="wrap_content"
                 android:max="1000"
                 android:visibility="@{profile.total &lt; 2 ? View.GONE : View.VISIBLE}"
-                android:progress="@{profile.total>1 ?I18nKt.toProgress ((profile.download+profile.upload)/(profile.total/1000)) :0}"
+                android:progress="@{I18nKt.toProgress(profile.download + profile.upload, profile.total)}"
                 />
         </LinearLayout>
 

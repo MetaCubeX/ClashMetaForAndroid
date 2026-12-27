@@ -18,6 +18,7 @@ import com.github.kr328.clash.remote.FilesClient
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.util.fileName
 import com.github.kr328.clash.util.withProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
 import java.util.*
@@ -78,7 +79,9 @@ class FilesActivity : BaseActivity<FilesDesign>() {
                             is FilesDesign.Request.RenameFile -> {
                                 val newName = design.requestFileName(it.file.name)
 
-                                client.renameDocument(it.file.id, newName)
+                                if (newName != null && newName != it.file.name) {
+                                    client.renameDocument(it.file.id, newName)
+                                }
                             }
                             is FilesDesign.Request.ImportFile -> {
                                 val uri: Uri? = startActivityForResult(
@@ -87,12 +90,15 @@ class FilesActivity : BaseActivity<FilesDesign>() {
                                 )
 
                                 if (uri != null) {
-                                    if (it.file == null) {
+                                    val targetFile = it.file
+                                    if (targetFile == null) {
                                         val name = design.requestFileName(uri.fileName ?: "File")
 
-                                        client.importDocument(stack.last(), uri, name)
+                                        if (name != null) {
+                                            client.importDocument(stack.lastOrNull() ?: root, uri, name)
+                                        }
                                     } else {
-                                        client.copyDocument(it.file!!.id, uri)
+                                        client.copyDocument(targetFile.id, uri)
                                     }
                                 }
                             }
@@ -107,6 +113,8 @@ class FilesActivity : BaseActivity<FilesDesign>() {
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         design.showExceptionToast(e)
                     }

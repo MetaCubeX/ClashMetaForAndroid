@@ -17,12 +17,21 @@ import kotlinx.coroutines.withContext
 class OverrideSettingsActivity : BaseActivity<OverrideSettingsDesign>() {
     override suspend fun main() {
         val configuration = withClash { queryOverride(Clash.OverrideSlot.Persist) }
-        val service = ServiceStore(this)
+        var lastSavedSnapshot = configuration.toString()
+        var resetRequested = false
 
-        defer {
+        suspend fun saveIfChanged() {
+            if (resetRequested) return
+            val currentSnapshot = configuration.toString()
+            if (currentSnapshot == lastSavedSnapshot) return
             withClash {
                 patchOverride(Clash.OverrideSlot.Persist, configuration)
             }
+            lastSavedSnapshot = currentSnapshot
+        }
+
+        defer {
+            saveIfChanged()
         }
 
         val design = OverrideSettingsDesign(
@@ -35,12 +44,16 @@ class OverrideSettingsActivity : BaseActivity<OverrideSettingsDesign>() {
         while (isActive) {
             select<Unit> {
                 events.onReceive {
-
+                    when (it) {
+                        Event.ActivityStop -> saveIfChanged()
+                        else -> Unit
+                    }
                 }
                 design.requests.onReceive {
                     when (it) {
                         OverrideSettingsDesign.Request.ResetOverride -> {
                             if (design.requestResetConfirm()) {
+                                resetRequested = true
                                 defer {
                                     withClash {
                                         clearOverride(Clash.OverrideSlot.Persist)

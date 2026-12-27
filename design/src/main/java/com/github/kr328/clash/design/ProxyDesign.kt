@@ -31,6 +31,7 @@ class ProxyDesign(
     sealed class Request {
         object ReloadAll : Request()
         object ReLaunch : Request()
+        object UnfixCurrent : Request()
 
         data class PatchMode(val mode: TunnelState.Mode?) : Request()
         data class Reload(val index: Int) : Request()
@@ -43,11 +44,12 @@ class ProxyDesign(
 
     private var config = ProxyViewConfig(context, uiStore.proxyLine)
 
-    private val menu: ProxyMenu by lazy {
+    private val menuDelegate = lazy {
         ProxyMenu(context, binding.menuView, overrideMode, uiStore, requests) {
             config.proxyLine = uiStore.proxyLine
         }
     }
+    private val menu: ProxyMenu by menuDelegate
 
     private val adapter: ProxyPageAdapter
         get() = binding.pagesView.adapter!! as ProxyPageAdapter
@@ -63,6 +65,9 @@ class ProxyDesign(
 
     override val root: View = binding.root
 
+    val currentGroupIndex: Int
+        get() = if (binding.pagesView.adapter != null) binding.pagesView.currentItem else 0
+
     suspend fun updateGroup(
         position: Int,
         proxies: List<Proxy>,
@@ -77,9 +82,26 @@ class ProxyDesign(
         updateUrlTestButtonStatus()
     }
 
+    suspend fun finishUrlTesting(position: Int) {
+        withContext(Dispatchers.Main.immediate) {
+            if (binding.pagesView.adapter != null && position in adapter.states.indices) {
+                adapter.states[position].urlTesting = false
+                updateUrlTestButtonStatus()
+            }
+        }
+    }
+
+    fun trimMemory() {
+        if (binding.pagesView.adapter != null) {
+            adapter.trimMemory()
+        }
+    }
+
     suspend fun requestRedrawVisible() {
         withContext(Dispatchers.Main) {
-            adapter.requestRedrawVisible()
+            if (binding.pagesView.adapter != null) {
+                adapter.requestRedrawVisible()
+            }
         }
     }
 
@@ -95,7 +117,15 @@ class ProxyDesign(
         binding.activityBarLayout.applyFrom(context)
 
         binding.menuView.setOnClickListener {
-            menu.show()
+            if (isContextAlive) {
+                menu.show()
+            }
+        }
+
+        registerCleanup {
+            if (menuDelegate.isInitialized()) {
+                menu.dismiss()
+            }
         }
 
         if (groupNames.isEmpty()) {
@@ -134,6 +164,7 @@ class ProxyDesign(
 
                     override fun onPageSelected(position: Int) {
                         uiStore.proxyLastGroup = groupNames[position]
+                        updateUrlTestButtonStatus()
                     }
                 })
             }
@@ -152,14 +183,19 @@ class ProxyDesign(
     }
 
     fun requestUrlTesting() {
-        urlTesting = true
+        if (binding.pagesView.adapter == null) return
+        val index = binding.pagesView.currentItem
+        if (index !in adapter.states.indices || adapter.states[index].urlTesting) return
 
-        requests.trySend(Request.UrlTest(binding.pagesView.currentItem))
+        adapter.states[index].urlTesting = true
+
+        requests.trySend(Request.UrlTest(index))
 
         updateUrlTestButtonStatus()
     }
 
     private fun updateUrlTestButtonStatus() {
+        if (binding.pagesView.adapter == null) return
         if (verticalBottomScrolled || horizontalScrolling || urlTesting) {
             binding.urlTestFloatView.hide()
         } else {

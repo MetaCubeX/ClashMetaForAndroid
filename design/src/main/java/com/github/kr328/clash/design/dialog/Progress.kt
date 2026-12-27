@@ -1,10 +1,12 @@
 package com.github.kr328.clash.design.dialog
 
+import android.app.Activity
 import android.content.Context
 import com.github.kr328.clash.design.databinding.DialogFetchStatusBinding
 import com.github.kr328.clash.design.util.layoutInflater
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 interface ModelProgressBarConfigure {
@@ -19,11 +21,20 @@ interface ModelProgressBarScope {
 }
 
 suspend fun Context.withModelProgressBar(block: suspend ModelProgressBarScope.() -> Unit) {
-    val view = DialogFetchStatusBinding.inflate(this.layoutInflater)
-    val dialog = MaterialAlertDialogBuilder(this)
-        .setCancelable(false)
-        .setView(view.root)
-        .show()
+    val view = withContext(Dispatchers.Main.immediate) {
+        DialogFetchStatusBinding.inflate(this@withModelProgressBar.layoutInflater)
+    }
+    val dialog = withContext(Dispatchers.Main.immediate) {
+        val activity = this@withModelProgressBar as? Activity
+        if (activity != null && (activity.isFinishing || activity.isDestroyed)) {
+            null
+        } else {
+            MaterialAlertDialogBuilder(this@withModelProgressBar)
+                .setCancelable(false)
+                .setView(view.root)
+                .show()
+        }
+    }
 
     val configureImpl = object : ModelProgressBarConfigure {
         override var isIndeterminate: Boolean
@@ -60,6 +71,12 @@ suspend fun Context.withModelProgressBar(block: suspend ModelProgressBarScope.()
     try {
         scopeImpl.block()
     } finally {
-        dialog.dismiss()
+        if (dialog != null) {
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                if (dialog.isShowing) {
+                    dialog.dismiss()
+                }
+            }
+        }
     }
 }

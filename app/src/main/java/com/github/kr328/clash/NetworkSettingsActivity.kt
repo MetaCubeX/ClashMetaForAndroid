@@ -8,11 +8,12 @@ import kotlinx.coroutines.selects.select
 
 class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
     override suspend fun main() {
+        val initialRunning = clashRunning
         val design = NetworkSettingsDesign(
             this,
             uiStore,
             ServiceStore(this),
-            clashRunning,
+            initialRunning,
         )
 
         setContentDesign(design)
@@ -21,6 +22,11 @@ class NetworkSettingsActivity : BaseActivity<NetworkSettingsDesign>() {
             select<Unit> {
                 events.onReceive {
                     when (it) {
+                        Event.ActivityStart -> {
+                            if (clashRunning != initialRunning) {
+                                recreate()
+                            }
+                        }
                         Event.ClashStart, Event.ClashStop, Event.ServiceRecreated ->
                             recreate()
                         else -> Unit

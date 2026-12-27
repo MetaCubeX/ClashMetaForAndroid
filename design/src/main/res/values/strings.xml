@@ -373,4 +373,84 @@
     <string name="shortcut_start_long">Start Clash service</string>
     <string name="shortcut_stop_short">Stop Clash</string>
     <string name="shortcut_stop_long">Stop Clash service</string>
+
+    <!-- Hidden Mihomo APIs & Overrides -->
+    <string name="connections">Connections</string>
+    <string name="core_tools">Core Tools</string>
+    <string name="rules">Rules</string>
+    <string name="close_all_connections">Close All Connections</string>
+    <string name="close_all_connections_confirm">Close all active proxy connections?</string>
+    <string name="close_connection">Close Connection</string>
+    <string name="connection_closed">Connection closed</string>
+    <string name="all_connections_closed">All connections closed</string>
+    <string name="search_connections_hint">Filter host, IP, process, rule, or proxy</string>
+    <string name="search_rules_hint">Filter rule type, payload, or proxy</string>
+    <string name="auto_refresh">Auto Refresh</string>
+    <string name="format_connections_summary">%1$d active · ↑ %2$s · ↓ %3$s · Core %4$s</string>
+    <string name="no_active_connections">No active connections</string>
+    <string name="no_rules_found">No rules</string>
+    <string name="connection_detail_title">Connection Detail</string>
+    <string name="format_rule_stats">Hits: %1$d · Misses: %2$d</string>
+    <string name="rule_disabled">Disabled</string>
+    <string name="rule_enabled">Enabled</string>
+
+    <string name="core_runtime_category">Core Runtime</string>
+    <string name="core_memory_title">Mihomo Core Memory</string>
+    <string name="format_core_memory_summary">Inuse %1$s · Heap %2$s / Sys %3$s · Goroutines %4$d</string>
+    <string name="force_gc_title">Force GC &amp; Release Memory</string>
+    <string name="force_gc_summary">Trigger Go runtime GC and return idle heap pages to OS</string>
+    <string name="force_gc_done">Memory GC requested</string>
+    <string name="core_cache_category">Cache &amp; Database</string>
+    <string name="flush_dns_cache">Flush DNS Cache</string>
+    <string name="flush_dns_cache_summary">Clear in-memory Mihomo DNS cache immediately</string>
+    <string name="dns_cache_flushed">DNS cache flushed</string>
+    <string name="flush_fakeip_cache">Flush FakeIP Pool</string>
+    <string name="flush_fakeip_cache_summary">Clear stored FakeIP domain-to-IP mappings</string>
+    <string name="fakeip_cache_flushed">FakeIP pool flushed</string>
+    <string name="fakeip_flush_failed">Flush FakeIP failed: %1$s</string>
+    <string name="update_geo_databases">Update GeoX Databases</string>
+    <string name="update_geo_databases_summary">Download latest GeoIP / GeoSite / MMDB / ASN via Mihomo core</string>
+    <string name="updating_geo_databases">Updating GeoX databases…</string>
+    <string name="update_geo_databases_success">GeoX databases updated</string>
+    <string name="update_geo_databases_failed">Update GeoX failed: %1$s</string>
+    <string name="core_not_running">Clash core is not running</string>
+    <string name="core_diagnostics_category">Diagnostics &amp; Rules</string>
+    <string name="rules_viewer_summary">Inspect active rules, hit counts, and toggle individual rules live</string>
+    <string name="dns_query_title">DNS Query</string>
+    <string name="dns_query_summary">Query a domain directly through Mihomo DNS resolver</string>
+    <string name="dns_query_domain_hint">Domain (e.g. www.google.com)</string>
+    <string name="dns_query_type">Record Type</string>
+    <string name="dns_query_run">Query</string>
+    <string name="dns_query_empty">No answer records returned</string>
+    <string name="unfix_proxy_group">Reset Pinned Node</string>
+    <string name="unfix_proxy_done">Reset %1$s to automatic selection</string>
+    <string name="unfix_proxy_not_applicable">Current group does not support unfixing</string>
+
+    <string name="geodata_loader">GeoData Loader</string>
+    <string name="geodata_loader_memconservative">Memory Conservative (Recommended)</string>
+    <string name="geodata_loader_standard">Standard</string>
+    <string name="geosite_matcher">GeoSite Matcher</string>
+    <string name="geosite_matcher_succinct">Succinct (Low Memory)</string>
+    <string name="geosite_matcher_mph">MPH</string>
+    <string name="geo_auto_update">GeoX Auto Update</string>
+    <string name="geo_update_interval">GeoX Update Interval (hours)</string>
+    <string name="etag_support">HTTP ETag Cache Support</string>
+    <string name="global_ua">Global User-Agent</string>
+    <string name="keep_alive_idle">TCP Keep-Alive Idle (s)</string>
+    <string name="keep_alive_interval">TCP Keep-Alive Interval (s)</string>
+    <string name="disable_keep_alive">Disable TCP Keep-Alive</string>
+    <string name="experimental_setting">Experimental</string>
+    <string name="quic_go_disable_gso">Disable QUIC-Go GSO</string>
+    <string name="quic_go_disable_ecn">Disable QUIC-Go ECN</string>
+    <string name="dialer_ip4p_convert">Dialer IP4P Convert</string>
+    <string name="geox_asn">ASN Url</string>
+    <string name="dns_ipv6_timeout">IPv6 Timeout (ms)</string>
+    <string name="dns_use_system_hosts">Use System Hosts</string>
+    <string name="dns_respect_rules">Respect Rules</string>
+    <string name="dns_cache_algorithm">DNS Cache Algorithm</string>
+    <string name="cache_algorithm_lru" translatable="false">LRU</string>
+    <string name="cache_algorithm_arc" translatable="false">ARC</string>
+    <string name="dns_cache_max_size">DNS Cache Max Size</string>
+    <string name="dns_direct_nameserver">Direct Name Server</string>
+    <string name="dns_proxy_server_nameserver">Proxy Server Name Server</string>
 </resources>

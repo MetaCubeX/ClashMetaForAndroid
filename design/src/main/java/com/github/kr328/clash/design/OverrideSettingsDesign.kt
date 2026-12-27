@@ -32,16 +32,19 @@ class OverrideSettingsDesign(
         get() = binding.root
 
     suspend fun requestResetConfirm(): Boolean {
+        if (!isContextAlive) return false
         return suspendCancellableCoroutine { ctx ->
             val dialog = MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.reset_override_settings)
                 .setMessage(R.string.reset_override_settings_message)
-                .setPositiveButton(R.string.ok) { _, _ -> ctx.resume(true) }
+                .setPositiveButton(R.string.ok) { _, _ ->
+                    if (ctx.isActive) ctx.resume(true)
+                }
                 .setNegativeButton(R.string.cancel) { _, _ -> }
                 .show()
 
             dialog.setOnDismissListener {
-                if (!ctx.isCompleted)
+                if (ctx.isActive)
                     ctx.resume(false)
             }
 
@@ -289,11 +292,57 @@ class OverrideSettingsDesign(
                 configure = dnsDependencies::add,
             )
 
+            editableText(
+                value = configuration.dns::ipv6Timeout,
+                adapter = NullableTextAdapter.PositiveInt,
+                title = R.string.dns_ipv6_timeout,
+                placeholder = R.string.dont_modify,
+                empty = R.string.default_,
+                configure = dnsDependencies::add,
+            )
+
             selectableList(
                 value = configuration.dns::useHosts,
                 values = booleanValues,
                 valuesText = booleanValuesText,
                 title = R.string.use_hosts,
+                configure = dnsDependencies::add,
+            )
+
+            selectableList(
+                value = configuration.dns::useSystemHosts,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.dns_use_system_hosts,
+                configure = dnsDependencies::add,
+            )
+
+            selectableList(
+                value = configuration.dns::respectRules,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.dns_respect_rules,
+                configure = dnsDependencies::add,
+            )
+
+            selectableList(
+                value = configuration.dns::cacheAlgorithm,
+                values = arrayOf(null, "lru", "arc"),
+                valuesText = arrayOf(
+                    R.string.dont_modify,
+                    R.string.cache_algorithm_lru,
+                    R.string.cache_algorithm_arc,
+                ),
+                title = R.string.dns_cache_algorithm,
+                configure = dnsDependencies::add,
+            )
+
+            editableText(
+                value = configuration.dns::cacheMaxSize,
+                adapter = NullableTextAdapter.PositiveInt,
+                title = R.string.dns_cache_max_size,
+                placeholder = R.string.dont_modify,
+                empty = R.string.default_,
                 configure = dnsDependencies::add,
             )
 
@@ -319,6 +368,22 @@ class OverrideSettingsDesign(
                 value = configuration.dns::nameServer,
                 adapter = TextAdapter.String,
                 title = R.string.name_server,
+                placeholder = R.string.dont_modify,
+                configure = dnsDependencies::add,
+            )
+
+            editableTextList(
+                value = configuration.dns::directNameServer,
+                adapter = TextAdapter.String,
+                title = R.string.dns_direct_nameserver,
+                placeholder = R.string.dont_modify,
+                configure = dnsDependencies::add,
+            )
+
+            editableTextList(
+                value = configuration.dns::proxyServerNameServer,
+                adapter = TextAdapter.String,
+                title = R.string.dns_proxy_server_nameserver,
                 placeholder = R.string.dont_modify,
                 configure = dnsDependencies::add,
             )

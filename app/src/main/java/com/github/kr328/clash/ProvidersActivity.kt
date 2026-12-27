@@ -5,6 +5,7 @@ import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.design.ProvidersDesign
 import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.util.withClash
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -24,8 +25,18 @@ class ProvidersActivity : BaseActivity<ProvidersDesign>() {
             select<Unit> {
                 events.onReceive {
                     when (it) {
+                        Event.ActivityStart -> {
+                            if (!clashRunning) finish()
+                        }
+                        Event.ClashStop -> finish()
                         Event.ProfileLoaded -> {
-                            val newList = withClash { queryProviders().sorted() }
+                            val newList = try {
+                                withClash { queryProviders().sorted() }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                return@onReceive
+                            }
 
                             if (newList != providers) {
                                 startActivity(ProvidersActivity::class.intent)
@@ -46,12 +57,14 @@ class ProvidersActivity : BaseActivity<ProvidersDesign>() {
                                     }
 
                                     design.notifyChanged(it.index)
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     design.showExceptionToast(
                                         getString(
                                             R.string.format_update_provider_failure,
                                             it.provider.name,
-                                            e.message
+                                            e.message ?: getString(R.string.error)
                                         )
                                     )
 

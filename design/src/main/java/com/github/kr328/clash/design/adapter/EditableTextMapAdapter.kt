@@ -19,8 +19,8 @@ class EditableTextMapAdapter<K, V>(
         val keyValue = keyAdapter.to(key)
         val valueValue = valueAdapter.to(value)
 
-        notifyItemInserted(values.size)
         values.add(keyValue to valueValue)
+        notifyItemInserted(values.lastIndex)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {

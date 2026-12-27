@@ -9,6 +9,7 @@ import java.io.File
 import java.util.zip.ZipFile
 
 object ApplicationObserver {
+    private val lock = Any()
     private val _createdActivities: MutableSet<Activity> = mutableSetOf()
     private val _visibleActivities: MutableSet<Activity> = mutableSetOf()
 
@@ -23,30 +24,38 @@ object ApplicationObserver {
             }
         }
 
-    val createdActivities: Set<Activity>
-        get() = _createdActivities
+    val createdActivities: List<Activity>
+        get() = synchronized(lock) { _createdActivities.toList() }
 
     private val activityObserver = object : Application.ActivityLifecycleCallbacks {
-        @Synchronized
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-            _createdActivities.add(activity)
+            synchronized(lock) {
+                _createdActivities.add(activity)
+            }
         }
 
-        @Synchronized
         override fun onActivityDestroyed(activity: Activity) {
-            _createdActivities.remove(activity)
-            _visibleActivities.remove(activity)
-            appVisible = _visibleActivities.isNotEmpty()
+            val hasVisible = synchronized(lock) {
+                _createdActivities.remove(activity)
+                _visibleActivities.remove(activity)
+                _visibleActivities.isNotEmpty()
+            }
+            appVisible = hasVisible
         }
 
         override fun onActivityStarted(activity: Activity) {
-            _visibleActivities.add(activity)
+            synchronized(lock) {
+                _visibleActivities.add(activity)
+            }
             appVisible = true
         }
 
         override fun onActivityStopped(activity: Activity) {
-            _visibleActivities.remove(activity)
-            appVisible = _visibleActivities.isNotEmpty()
+            val hasVisible = synchronized(lock) {
+                _visibleActivities.remove(activity)
+                _visibleActivities.isNotEmpty()
+            }
+            appVisible = hasVisible
         }
 
         override fun onActivityPaused(activity: Activity) {}

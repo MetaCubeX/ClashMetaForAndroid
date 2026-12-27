@@ -7,7 +7,7 @@ import com.github.kr328.clash.design.adapter.FileAdapter
 import com.github.kr328.clash.design.databinding.DesignFilesBinding
 import com.github.kr328.clash.design.databinding.DialogFilesMenuBinding
 import com.github.kr328.clash.design.dialog.AppBottomSheetDialog
-import com.github.kr328.clash.design.dialog.requestModelTextInput
+import com.github.kr328.clash.design.dialog.requestModelTextInputOrNull
 import com.github.kr328.clash.design.model.File
 import com.github.kr328.clash.design.util.*
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +28,7 @@ class FilesDesign(context: Context) : Design<FilesDesign.Request>(context) {
     private val binding = DesignFilesBinding
         .inflate(context.layoutInflater, context.root, false)
     private val adapter: FileAdapter = FileAdapter(context, this::requestOpen, this::requestMore)
+    private var activeMenuDialog: Dialog? = null
 
     override val root: View
         get() = binding.root
@@ -49,8 +50,8 @@ class FilesDesign(context: Context) : Design<FilesDesign.Request>(context) {
         adapter.updateElapsed()
     }
 
-    suspend fun requestFileName(name: String): String {
-        return context.requestModelTextInput(
+    suspend fun requestFileName(name: String): String? {
+        return context.requestModelTextInputOrNull(
             initial = name,
             title = context.getText(R.string.file_name),
             hint = context.getText(R.string.file_name),
@@ -67,6 +68,11 @@ class FilesDesign(context: Context) : Design<FilesDesign.Request>(context) {
         binding.mainList.recyclerList.also {
             it.applyLinearAdapter(context, adapter)
             it.bindAppBarElevation(binding.activityBarLayout)
+        }
+
+        registerCleanup {
+            activeMenuDialog?.dismiss()
+            activeMenuDialog = null
         }
     }
 
@@ -107,6 +113,8 @@ class FilesDesign(context: Context) : Design<FilesDesign.Request>(context) {
     }
 
     private fun requestMore(file: File) {
+        if (!isContextAlive || activeMenuDialog?.isShowing == true) return
+
         val dialog = AppBottomSheetDialog(context)
 
         val binding = DialogFilesMenuBinding.inflate(context.layoutInflater)
@@ -118,6 +126,12 @@ class FilesDesign(context: Context) : Design<FilesDesign.Request>(context) {
         binding.configurationEditable = this.binding.configurationEditable
 
         dialog.setContentView(binding.root)
+        dialog.setOnDismissListener {
+            if (activeMenuDialog === dialog) {
+                activeMenuDialog = null
+            }
+        }
+        activeMenuDialog = dialog
         dialog.show()
     }
 }

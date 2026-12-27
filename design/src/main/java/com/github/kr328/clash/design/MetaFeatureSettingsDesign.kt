@@ -4,9 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.View
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.getSystemService
 import androidx.core.widget.doOnTextChanged
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.model.AgeKeyPair
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.design.databinding.DesignSettingsMetaFeatureBinding
 import com.github.kr328.clash.design.databinding.DialogAgeKeyHelperBinding
@@ -14,36 +15,52 @@ import com.github.kr328.clash.design.preference.*
 import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.design.util.*
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 class MetaFeatureSettingsDesign(
     context: Context,
-    configuration: ConfigurationOverride
+    configuration: ConfigurationOverride,
+    private val ageKeyHandler: AgeKeyHandler,
 ) : Design<MetaFeatureSettingsDesign.Request>(context) {
+    interface AgeKeyHandler {
+        suspend fun genX25519KeyPair(): AgeKeyPair
+        suspend fun genHybridKeyPair(): AgeKeyPair
+        suspend fun veritySecretKeys(secretKeys: String): Boolean
+        suspend fun toPublicKeys(secretKeys: String): List<String>
+        suspend fun verityPublicKeys(publicKeys: String): Boolean
+    }
+
     enum class Request {
-        ResetOverride, ImportGeoIp, ImportGeoSite, ImportCountry, ImportASN
+        ResetOverride, ImportGeoIp, ImportGeoSite, ImportCountry, ImportASN, UpdateGeo
     }
 
     private val binding = DesignSettingsMetaFeatureBinding
         .inflate(context.layoutInflater, context.root, false)
 
+    private var activeAgeKeyDialog: AlertDialog? = null
+
     override val root: View
         get() = binding.root
 
     suspend fun requestResetConfirm(): Boolean {
+        if (!isContextAlive) return false
         return suspendCancellableCoroutine { ctx ->
             val dialog = MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.reset_override_settings)
                 .setMessage(R.string.reset_override_settings_message)
-                .setPositiveButton(R.string.ok) { _, _ -> ctx.resume(true) }
+                .setPositiveButton(R.string.ok) { _, _ ->
+                    if (ctx.isActive) ctx.resume(true)
+                }
                 .setNegativeButton(R.string.cancel) { _, _ -> }
                 .show()
 
             dialog.setOnDismissListener {
-                if (!ctx.isCompleted)
+                if (ctx.isActive)
                     ctx.resume(false)
             }
 
@@ -109,6 +126,43 @@ class MetaFeatureSettingsDesign(
             )
 
             selectableList(
+                value = configuration::geodataLoader,
+                values = arrayOf(null, "memconservative", "standard"),
+                valuesText = arrayOf(
+                    R.string.dont_modify,
+                    R.string.geodata_loader_memconservative,
+                    R.string.geodata_loader_standard,
+                ),
+                title = R.string.geodata_loader,
+            )
+
+            selectableList(
+                value = configuration::geositeMatcher,
+                values = arrayOf(null, "succinct", "mph"),
+                valuesText = arrayOf(
+                    R.string.dont_modify,
+                    R.string.geosite_matcher_succinct,
+                    R.string.geosite_matcher_mph,
+                ),
+                title = R.string.geosite_matcher,
+            )
+
+            selectableList(
+                value = configuration::geoAutoUpdate,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.geo_auto_update,
+            )
+
+            editableText(
+                value = configuration::geoUpdateInterval,
+                adapter = NullableTextAdapter.PositiveInt,
+                title = R.string.geo_update_interval,
+                placeholder = R.string.dont_modify,
+                empty = R.string.default_,
+            )
+
+            selectableList(
                 value = configuration::tcpConcurrent,
                 values = booleanValues,
                 valuesText = booleanValuesText,
@@ -130,9 +184,45 @@ class MetaFeatureSettingsDesign(
                     R.string.always,
                 ),
                 title = R.string.find_process_mode,
-            ) {
+            )
 
-            }
+            selectableList(
+                value = configuration::etagSupport,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.etag_support,
+            )
+
+            editableText(
+                value = configuration::globalUA,
+                adapter = NullableTextAdapter.NonEmptyString,
+                title = R.string.global_ua,
+                placeholder = R.string.dont_modify,
+                empty = R.string.default_,
+            )
+
+            category(R.string.experimental_setting)
+
+            selectableList(
+                value = configuration.experimental::quicGoDisableGso,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.quic_go_disable_gso,
+            )
+
+            selectableList(
+                value = configuration.experimental::quicGoDisableEcn,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.quic_go_disable_ecn,
+            )
+
+            selectableList(
+                value = configuration.experimental::dialerIp4pConvert,
+                values = booleanValues,
+                valuesText = booleanValuesText,
+                title = R.string.dialer_ip4p_convert,
+            )
 
             category(R.string.sniffer_setting)
 
@@ -271,40 +361,50 @@ class MetaFeatureSettingsDesign(
 
             sniffer.listener?.onChanged()
 
-            /*
             category(R.string.geox_url_setting)
-
-            val geoxUrlDependencies: MutableList<Preference> = mutableListOf()
 
             editableText(
                 value = configuration.geoxurl::geoip,
-                adapter = NullableTextAdapter.String,
+                adapter = NullableTextAdapter.NonEmptyString,
                 title = R.string.geox_geoip,
                 placeholder = R.string.dont_modify,
-                empty = R.string.geoip_url,
-                configure = geoxUrlDependencies::add,
+                empty = R.string.default_,
             )
 
             editableText(
                 value = configuration.geoxurl::mmdb,
-                adapter = NullableTextAdapter.String,
+                adapter = NullableTextAdapter.NonEmptyString,
                 title = R.string.geox_mmdb,
                 placeholder = R.string.dont_modify,
-                empty = R.string.mmdb_url,
-                configure = geoxUrlDependencies::add,
+                empty = R.string.default_,
             )
 
             editableText(
                 value = configuration.geoxurl::geosite,
-                adapter = NullableTextAdapter.String,
+                adapter = NullableTextAdapter.NonEmptyString,
                 title = R.string.geox_geosite,
                 placeholder = R.string.dont_modify,
-                empty = R.string.geosite_url,
-                configure = geoxUrlDependencies::add,
+                empty = R.string.default_,
             )
-            */
+
+            editableText(
+                value = configuration.geoxurl::asn,
+                adapter = NullableTextAdapter.NonEmptyString,
+                title = R.string.geox_asn,
+                placeholder = R.string.dont_modify,
+                empty = R.string.default_,
+            )
 
             category(R.string.geox_files)
+
+            clickable(
+                title = R.string.update_geo_databases,
+                summary = R.string.update_geo_databases_summary,
+            ) {
+                clicked {
+                    requests.trySend(Request.UpdateGeo)
+                }
+            }
 
             clickable (
                 title = R.string.import_geoip_file,
@@ -344,16 +444,27 @@ class MetaFeatureSettingsDesign(
         }
 
         binding.content.addView(screen.root)
+
+        registerCleanup {
+            activeAgeKeyDialog?.dismiss()
+            activeAgeKeyDialog = null
+        }
     }
 
     private fun requestAgeKeyHelper(hybrid: Boolean) {
         launch(Dispatchers.Main) {
+            if (!isContextAlive || activeAgeKeyDialog?.isShowing == true) return@launch
+
             val binding = DialogAgeKeyHelperBinding
                 .inflate(context.layoutInflater, context.root, false)
             val dialog = MaterialAlertDialogBuilder(context)
                 .setTitle(if (hybrid) R.string.age_key_type_hybrid else R.string.age_key_type_x25519)
                 .setView(binding.root)
                 .create()
+
+            var verifySecretJob: Job? = null
+            var verifyPublicJob: Job? = null
+            var actionJob: Job? = null
 
             fun copy(label: String, value: String) {
                 if (value.isBlank())
@@ -367,16 +478,46 @@ class MetaFeatureSettingsDesign(
 
             fun patchSecretKeyState() {
                 val secretKey = binding.secretKeyView.text?.toString() ?: ""
-                val valid = secretKey.isBlank() || Clash.veritySecretKeys(secretKey)
-
-                binding.secretKeyLayout.error = if (valid) null else context.getText(R.string.age_secret_key_error)
+                verifySecretJob?.cancel()
+                if (secretKey.isBlank()) {
+                    binding.secretKeyLayout.error = null
+                    return
+                }
+                verifySecretJob = launch(Dispatchers.Main) {
+                    val valid = try {
+                        ageKeyHandler.veritySecretKeys(secretKey)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (dialog.isShowing && (binding.secretKeyView.text?.toString() ?: "") == secretKey) {
+                        binding.secretKeyLayout.error =
+                            if (valid) null else context.getText(R.string.age_secret_key_error)
+                    }
+                }
             }
 
             fun patchPublicKeyState() {
                 val publicKey = binding.publicKeyView.text?.toString() ?: ""
-                val valid = publicKey.isBlank() || Clash.verityPublicKeys(publicKey)
-
-                binding.publicKeyLayout.error = if (valid) null else context.getText(R.string.age_public_key_error)
+                verifyPublicJob?.cancel()
+                if (publicKey.isBlank()) {
+                    binding.publicKeyLayout.error = null
+                    return
+                }
+                verifyPublicJob = launch(Dispatchers.Main) {
+                    val valid = try {
+                        ageKeyHandler.verityPublicKeys(publicKey)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (dialog.isShowing && (binding.publicKeyView.text?.toString() ?: "") == publicKey) {
+                        binding.publicKeyLayout.error =
+                            if (valid) null else context.getText(R.string.age_public_key_error)
+                    }
+                }
             }
 
             dialog.setOnShowListener {
@@ -384,22 +525,43 @@ class MetaFeatureSettingsDesign(
                 binding.publicKeyView.doOnTextChanged { _, _, _, _ -> patchPublicKeyState() }
 
                 binding.generateView.setOnClickListener {
-                    val keyPair = if (hybrid) {
-                        Clash.genHybridKeyPair()
-                    } else {
-                        Clash.genX25519KeyPair()
+                    if (actionJob?.isActive == true) return@setOnClickListener
+                    actionJob = launch(Dispatchers.Main) {
+                        try {
+                            val keyPair = if (hybrid) {
+                                ageKeyHandler.genHybridKeyPair()
+                            } else {
+                                ageKeyHandler.genX25519KeyPair()
+                            }
+                            if (dialog.isShowing) {
+                                binding.secretKeyView.setText(keyPair.secretKey)
+                                binding.publicKeyView.setText(keyPair.publicKey)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            showExceptionToast(e)
+                        }
                     }
-
-                    binding.secretKeyView.setText(keyPair.secretKey)
-                    binding.publicKeyView.setText(keyPair.publicKey)
                 }
 
                 binding.toPublicKeyView.setOnClickListener {
-                    val publicKey = Clash.toPublicKeys(binding.secretKeyView.text?.toString() ?: "")
-                        .firstOrNull()
-                        ?: ""
-
-                    binding.publicKeyView.setText(publicKey)
+                    if (actionJob?.isActive == true) return@setOnClickListener
+                    val secret = binding.secretKeyView.text?.toString() ?: ""
+                    actionJob = launch(Dispatchers.Main) {
+                        try {
+                            val publicKey = ageKeyHandler.toPublicKeys(secret)
+                                .firstOrNull()
+                                ?: ""
+                            if (dialog.isShowing) {
+                                binding.publicKeyView.setText(publicKey)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            showExceptionToast(e)
+                        }
+                    }
                 }
 
                 binding.copySecretKeyView.setOnClickListener {
@@ -411,6 +573,16 @@ class MetaFeatureSettingsDesign(
                 }
             }
 
+            dialog.setOnDismissListener {
+                verifySecretJob?.cancel()
+                verifyPublicJob?.cancel()
+                actionJob?.cancel()
+                if (activeAgeKeyDialog === dialog) {
+                    activeAgeKeyDialog = null
+                }
+            }
+
+            activeAgeKeyDialog = dialog
             dialog.show()
         }
     }

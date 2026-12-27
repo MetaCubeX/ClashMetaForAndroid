@@ -1,5 +1,7 @@
 package com.github.kr328.clash.design.preference
 
+import android.app.Activity
+import android.os.Looper
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.ListPopupWindow
@@ -8,6 +10,7 @@ import com.github.kr328.clash.design.adapter.PopupListAdapter
 import com.github.kr328.clash.design.util.getPixels
 import com.github.kr328.clash.design.util.measureWidth
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.reflect.KMutableProperty0
@@ -26,12 +29,28 @@ fun <T> PreferenceScreen.selectableList(
     @DrawableRes icon: Int? = null,
     configure: SelectableListPreference<T>.() -> Unit = {},
 ): SelectableListPreference<T> {
+    var activePopup: ListPopupWindow? = null
+
+    coroutineContext[Job]?.invokeOnCompletion {
+        val dismiss = {
+            runCatching { activePopup?.dismiss() }
+            activePopup = null
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            dismiss()
+        } else {
+            root.post(dismiss)
+        }
+    }
+
     val impl = object : SelectableListPreference<T>, ClickablePreference by clickable(title, icon) {
-        override var selected: Int = 0
+        override var selected: Int = -1
             set(value) {
                 field = value
 
-                this.summary = context.getText(valuesText[value])
+                if (value in valuesText.indices) {
+                    this.summary = context.getText(valuesText[value])
+                }
             }
         override var listener: OnChangedListener? = null
     }
@@ -43,10 +62,19 @@ fun <T> PreferenceScreen.selectableList(
             value.get()
         }
 
-        impl.selected = values.indexOf(initial)
+        val index = values.indexOf(initial)
+        if (index in valuesText.indices) {
+            impl.selected = index
+        } else {
+            impl.selected = -1
+            impl.summary = initial?.toString() ?: ""
+        }
 
         impl.clicked {
-            popupSelectMenu(impl, value, valuesText.map { context.getText(it) }, values)
+            activePopup?.dismiss()
+            activePopup = popupSelectMenu(impl, value, valuesText.map { context.getText(it) }, values) {
+                activePopup = null
+            }
         }
     }
 
@@ -58,8 +86,14 @@ private fun <T> PreferenceScreen.popupSelectMenu(
     value: KMutableProperty0<T>,
     valuesText: List<CharSequence>,
     values: Array<T>,
-) {
-    ListPopupWindow(context).apply {
+    onDismiss: () -> Unit,
+): ListPopupWindow? {
+    val activity = context as? Activity
+    if (activity != null && (activity.isFinishing || activity.isDestroyed)) {
+        return null
+    }
+
+    return ListPopupWindow(context).apply {
         val adapter = PopupListAdapter(
             context,
             valuesText,
@@ -77,6 +111,10 @@ private fun <T> PreferenceScreen.popupSelectMenu(
 
         horizontalOffset = context.getPixels(R.dimen.item_header_component_size) +
                 context.getPixels(R.dimen.item_header_margin) * 2
+
+        setOnDismissListener {
+            onDismiss()
+        }
 
         setOnItemClickListener { _, _, position, _ ->
             dismiss()

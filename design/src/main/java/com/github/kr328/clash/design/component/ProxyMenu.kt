@@ -25,8 +25,14 @@ class ProxyMenu(
         menu.show()
     }
 
+    fun dismiss() {
+        menu.dismiss()
+    }
+
     override fun onMenuItemClick(item: MenuItem): Boolean {
-        item.isChecked = !item.isChecked
+        if (item.isCheckable) {
+            item.isChecked = !item.isChecked
+        }
 
         when (item.itemId) {
             R.id.not_selectable -> {
@@ -81,6 +87,9 @@ class ProxyMenu(
             }
             R.id.rule_mode -> {
                 requests.trySend(ProxyDesign.Request.PatchMode(TunnelState.Mode.Rule))
+            }
+            R.id.unfix -> {
+                requests.trySend(ProxyDesign.Request.UnfixCurrent)
             }
             else -> return false
         }

@@ -63,7 +63,7 @@ class FilesClient(private val context: Context) {
     suspend fun copyDocument(
         documentId: String,
         source: Uri
-    ) {
+    ) = withContext(Dispatchers.IO) {
         val target = buildDocumentUri(documentId)
 
         context.contentResolver.copyContentTo(source, target)
@@ -72,7 +72,7 @@ class FilesClient(private val context: Context) {
     suspend fun copyDocument(
         target: Uri,
         documentId: String
-    ) {
+    ) = withContext(Dispatchers.IO) {
         val source = buildDocumentUri(documentId)
 
         context.contentResolver.copyContentTo(source, target)

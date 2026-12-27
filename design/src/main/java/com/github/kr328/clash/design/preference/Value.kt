@@ -15,7 +15,21 @@ interface NullableTextAdapter<T> {
             override fun to(text: String?): Int? {
                 if (text == null) return null
 
-                return text.toIntOrNull() ?: 0
+                return text.trim().toIntOrNull()?.takeIf { it in 0..65535 } ?: 0
+            }
+        }
+
+        val PositiveInt = object : NullableTextAdapter<Int?> {
+            override fun from(value: Int?): String? {
+                if (value == null) return null
+
+                return if (value > 0) value.toString() else ""
+            }
+
+            override fun to(text: String?): Int? {
+                if (text.isNullOrBlank()) return null
+
+                return text.trim().toIntOrNull()?.takeIf { it > 0 }
             }
         }
 
@@ -26,6 +40,16 @@ interface NullableTextAdapter<T> {
 
             override fun to(text: String?): String? {
                 return text
+            }
+        }
+
+        val NonEmptyString = object : NullableTextAdapter<String?> {
+            override fun from(value: String?): String? {
+                return value
+            }
+
+            override fun to(text: String?): String? {
+                return text?.trim()?.takeIf { it.isNotEmpty() }
             }
         }
     }

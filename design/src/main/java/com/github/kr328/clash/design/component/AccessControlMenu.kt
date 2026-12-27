@@ -22,6 +22,10 @@ class AccessControlMenu(
         menu.show()
     }
 
+    fun dismiss() {
+        menu.dismiss()
+    }
+
     override fun onMenuItemClick(item: MenuItem): Boolean {
         if (item.isCheckable)
             item.isChecked = !item.isChecked

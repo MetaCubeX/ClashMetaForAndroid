@@ -1,6 +1,7 @@
 package com.github.kr328.clash.design.adapter
 
 import android.view.ViewGroup
+import androidx.core.view.children
 import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.design.R
@@ -51,8 +52,16 @@ class ProxyPageAdapter(
     }
 
     fun requestRedrawVisible() {
-        factory.fromRoot(parent?.firstVisibleView ?: return)
-            .recyclerView.invalidateChildren()
+        parent?.children?.forEach { pageRoot ->
+            factory.fromRoot(pageRoot).recyclerView.invalidateChildren()
+        }
+    }
+
+    fun trimMemory() {
+        factory.clearPool()
+        parent?.children?.forEach { pageRoot ->
+            factory.fromRoot(pageRoot).recyclerView.recycledViewPool.clear()
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProxyPageFactory.Holder {
@@ -64,6 +73,7 @@ class ProxyPageAdapter(
         holder.recyclerView.bindInsets(surface, toolbarHeight + tabHeight)
         holder.recyclerView.addScrolledToBottomObserver { view, bottom ->
             val position = view.position
+            if (position !in states.indices) return@addScrolledToBottomObserver
             val state = states[position]
 
             if (state.bottom != bottom) {

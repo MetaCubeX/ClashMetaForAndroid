@@ -21,10 +21,12 @@ import com.github.kr328.clash.core.model.LogMessage
 import com.github.kr328.clash.log.LogcatCache
 import com.github.kr328.clash.log.LogcatWriter
 import com.github.kr328.clash.service.RemoteService
+import com.github.kr328.clash.service.remote.IClashManager
 import com.github.kr328.clash.service.remote.ILogObserver
 import com.github.kr328.clash.service.remote.IRemoteService
 import com.github.kr328.clash.service.remote.unwrap
 import com.github.kr328.clash.util.logsDir
+import com.github.kr328.clash.util.unbindServiceSilent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import java.io.IOException
@@ -58,7 +60,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
     override fun onDestroy() {
         cancel()
 
-        unbindService(connection)
+        unbindServiceSilent(connection)
 
         stopForeground(true)
 
@@ -88,10 +90,13 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
             return stopSelf()
 
         launch(Dispatchers.IO) {
-            val service = binder.unwrap(IRemoteService::class).clash()
+            var service: IClashManager? = null
             val channel = Channel<LogMessage>(CACHE_CAPACITY)
 
             try {
+                val clash = binder.unwrap(IRemoteService::class).clash()
+                service = clash
+
                 logsDir.mkdirs()
 
                 LogcatWriter(this@LogcatService).use {
@@ -101,7 +106,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
                         }
                     }
 
-                    service.setLogObserver(observer)
+                    clash.setLogObserver(observer)
 
                     while (isActive) {
                         val msg = channel.receive()
@@ -111,12 +116,20 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
                         cache.append(msg)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IOException) {
                 Log.e("Write log file: $e", e)
+            } catch (e: Exception) {
+                Log.w("Logcat observer stopped: ${e.message}", e)
             } finally {
                 withContext(NonCancellable) {
                     if (binder.isBinderAlive) {
-                        service.setLogObserver(null)
+                        runCatching {
+                            service?.setLogObserver(null)
+                        }.onFailure {
+                            Log.w("Clear log observer failed: ${it.message}", it)
+                        }
                     }
 
                     stopSelf()

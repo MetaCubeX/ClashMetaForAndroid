@@ -9,13 +9,14 @@ data class LogFile(val fileName: String, val date: Date) {
 
         fun parseFromFileName(fileName: String): LogFile? {
             return REGEX_FILE.matchEntire(fileName)?.run {
-                LogFile(fileName, Date(groupValues[1].toLong()))
+                val timestamp = groupValues[1].toLongOrNull() ?: return null
+                LogFile(fileName, Date(timestamp))
             }
         }
 
         fun generate(): LogFile {
             val current = Date()
-            val fileName = FORMAT_FILE_NAME.format(current.time)
+            val fileName = String.format(Locale.US, FORMAT_FILE_NAME, current.time)
 
             return LogFile(fileName, current)
         }
