@@ -6,11 +6,13 @@ import android.content.Intent
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import com.github.kr328.clash.common.compat.getColorCompat
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.compat.startForegroundCompat
 import com.github.kr328.clash.common.constants.Components
 import com.github.kr328.clash.common.constants.Intents
+import com.github.kr328.clash.common.id.UndefinedIds
 import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.StatusProvider
 import kotlinx.coroutines.channels.Channel
@@ -36,6 +38,15 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
     override suspend fun run() {
         val loaded = receiveBroadcast(capacity = Channel.CONFLATED) {
             addAction(Intents.ACTION_PROFILE_LOADED)
+        }
+
+        StatusProvider.currentProfile?.let { profileName ->
+            val notification = builder
+                .setContentTitle(profileName)
+                .setContentText(service.getText(R.string.running))
+                .build()
+
+            service.startForegroundCompat(R.id.nf_clash_status, notification)
         }
 
         while (true) {
@@ -76,6 +87,24 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
                     .build()
 
             service.startForegroundCompat(R.id.nf_clash_status, notification)
+        }
+
+        fun notifyTransientAndStop(service: Service) {
+            val id = UndefinedIds.next()
+            val notification =
+                NotificationCompat.Builder(service, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_logo_service)
+                    .setColor(service.getColorCompat(R.color.color_clash))
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(false)
+                    .setContentTitle(service.getText(R.string.loading))
+                    .build()
+
+            runCatching {
+                service.startForegroundCompat(id, notification)
+                ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+            service.stopSelf()
         }
     }
 }

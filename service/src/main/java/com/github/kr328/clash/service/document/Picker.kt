@@ -48,12 +48,8 @@ class Picker(private val context: Context) {
             )
         }
 
-        if (writable) {
-            cloneToPending(path.uuid)
-        }
-
         val imported = ImportedDao().queryByUUID(path.uuid)
-        val pending = PendingDao().queryByUUID(path.uuid)
+        var pending = PendingDao().queryByUUID(path.uuid)
 
         if (path.scope == null) {
             if (writable)
@@ -78,10 +74,15 @@ class Picker(private val context: Context) {
                 if (writable && type != Profile.Type.File)
                     throw IllegalArgumentException("invalid open mode")
 
-                val flags: Set<Flag> = if (type == Profile.Type.Url)
-                    emptySet()
-                else
+                if (writable && pending == null) {
+                    cloneToPending(path.uuid)
+                    pending = PendingDao().queryByUUID(path.uuid)
+                }
+
+                val flags: Set<Flag> = if (type == Profile.Type.File)
                     setOf(Flag.Writable)
+                else
+                    emptySet()
 
                 return FileDocument(
                     file = when {
@@ -94,6 +95,11 @@ class Picker(private val context: Context) {
                     nameOverride = context.getString(R.string.configuration_yaml)
                 )
             } else {
+                if (writable && pending == null) {
+                    cloneToPending(path.uuid)
+                    pending = PendingDao().queryByUUID(path.uuid)
+                }
+
                 return FileDocument(
                     file = when {
                         pending != null -> context.pendingDir.resolve(pending.uuid.toString())
@@ -109,6 +115,11 @@ class Picker(private val context: Context) {
 
         if (path.scope != Path.Scope.Providers)
             throw FileNotFoundException("invalid path")
+
+        if (writable && pending == null) {
+            cloneToPending(path.uuid)
+            pending = PendingDao().queryByUUID(path.uuid)
+        }
 
         return FileDocument(
             file = when {

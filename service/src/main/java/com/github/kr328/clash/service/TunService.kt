@@ -2,6 +2,7 @@ package com.github.kr328.clash.service
 
 import android.annotation.TargetApi
 import android.app.PendingIntent
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.net.ProxyInfo
 import android.net.VpnService
@@ -25,19 +26,19 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         get() = this
 
     private var reason: String? = null
+    private var started: Boolean = false
 
     private val runtime = clashRuntime {
         val store = ServiceStore(self)
 
         val close = install(CloseModule(self))
         val tun = install(TunModule(self))
-        val config = install(ConfigurationModule(self))
-        val network = install(NetworkObserveModule(self))
-
         if (store.dynamicNotification)
             install(DynamicNotificationModule(self))
         else
             install(StaticNotificationModule(self))
+        val config = install(ConfigurationModule(self))
+        val network = install(NetworkObserveModule(self))
 
         install(AppListCacheModule(self))
         install(TimeZoneModule(self))
@@ -67,6 +68,8 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
                 if (quit) break
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Create clash runtime: ${e.message}", e)
 
@@ -83,9 +86,13 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     override fun onCreate() {
         super.onCreate()
 
-        if (StatusProvider.serviceRunning)
-            return stopSelf()
+        if (StatusProvider.serviceRunning) {
+            StaticNotificationModule.createNotificationChannel(this)
+            StaticNotificationModule.notifyTransientAndStop(this)
+            return
+        }
 
+        started = true
         StatusProvider.serviceRunning = true
 
         StaticNotificationModule.createNotificationChannel(this)
@@ -95,12 +102,23 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!started) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
         sendClashStarted()
 
         return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onDestroy() {
+        if (!started) {
+            cancelAndJoinBlocking()
+            super.onDestroy()
+            return
+        }
+
         TunModule.requestStop()
 
         StatusProvider.serviceRunning = false
@@ -114,10 +132,13 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         super.onDestroy()
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
 
-        runtime.requestGc()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runtime.requestGc()
+        }
     }
 
     private fun TunModule.open() {

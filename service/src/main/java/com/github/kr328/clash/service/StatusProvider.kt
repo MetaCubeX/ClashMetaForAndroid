@@ -13,7 +13,7 @@ class StatusProvider : ContentProvider() {
             METHOD_CURRENT_PROFILE -> {
                 return if (serviceRunning)
                     Bundle().apply {
-                        putString("name", currentProfile)
+                        putString("name", currentProfile ?: "")
                     }
                 else
                     null
@@ -62,9 +62,13 @@ class StatusProvider : ContentProvider() {
 
         private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
 
+        @Volatile
         var serviceRunning: Boolean = false
             set(value) {
                 field = value
+                if (!value) {
+                    currentProfile = null
+                }
 
                 shouldStartClashOnBoot = value
             }
@@ -78,6 +82,7 @@ class StatusProvider : ContentProvider() {
                         delete()
                 }
             }
+        @Volatile
         var currentProfile: String? = null
     }
 }

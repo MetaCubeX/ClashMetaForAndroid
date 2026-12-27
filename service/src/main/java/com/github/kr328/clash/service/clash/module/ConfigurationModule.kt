@@ -10,6 +10,7 @@ import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendProfileLoaded
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.selects.select
 import java.util.*
@@ -34,7 +35,9 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
             val changed: UUID? = select {
                 broadcasts.onReceive {
                     if (it.action == Intents.ACTION_PROFILE_CHANGED)
-                        UUID.fromString(it.getStringExtra(Intents.EXTRA_UUID))
+                        it.getStringExtra(Intents.EXTRA_UUID)?.let { raw ->
+                            runCatching { UUID.fromString(raw) }.getOrNull()
+                        }
                     else
                         null
                 }
@@ -70,6 +73,8 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                 service.sendProfileLoaded(current)
 
                 Log.d("Profile ${active.name} loaded")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 return enqueueEvent(LoadException(e.message ?: "Unknown"))
             }

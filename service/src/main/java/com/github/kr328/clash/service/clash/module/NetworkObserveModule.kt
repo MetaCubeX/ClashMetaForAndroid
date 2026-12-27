@@ -14,9 +14,9 @@ import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 
-class NetworkObserveModule(service: Service) : Module<Network>(service) {
+class NetworkObserveModule(service: Service) : Module<Network?>(service) {
     private val connectivity = service.getSystemService<ConnectivityManager>()!!
-    private val networks: Channel<Network> = Channel(Channel.UNLIMITED)
+    private val networks: Channel<Network?> = Channel(Channel.UNLIMITED)
     private val request = NetworkRequest.Builder().apply {
         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -49,7 +49,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
             networkInfos[network]?.losingMs = System.currentTimeMillis() + maxMsToLive
             notifyDnsChange()
 
-            networks.trySend(network)
+            networks.trySend(bestNetwork())
         }
 
         override fun onLost(network: Network) {
@@ -57,7 +57,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
             networkInfos.remove(network)
             notifyDnsChange()
 
-            networks.trySend(network)
+            networks.trySend(bestNetwork())
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -65,7 +65,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
             networkInfos[network]?.dnsList = linkProperties.dnsServers
             notifyDnsChange()
 
-            networks.trySend(network)
+            networks.trySend(bestNetwork())
         }
 
         override fun onUnavailable() {
@@ -116,8 +116,14 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
         } + (if (entry.value.isAvailable()) 0 else 10)
     }
 
+    private fun bestNetwork(): Network? {
+        return networkInfos.asSequence().minByOrNull { networkToInt(it) }?.key
+    }
+
     private fun notifyDnsChange() {
-        val dnsList = (networkInfos.asSequence().minByOrNull { networkToInt(it) }?.value?.dnsList
+        val dnsList = (networkInfos.asSequence()
+            .filter { it.value.dnsList.isNotEmpty() }
+            .minByOrNull { networkToInt(it) }?.value?.dnsList
             ?: emptyList()).map { x -> x.asSocketAddressText(53) }
         val prevDnsList = curDnsList
         if (dnsList.isNotEmpty() && prevDnsList != dnsList) {

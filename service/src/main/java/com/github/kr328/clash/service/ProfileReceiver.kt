@@ -13,15 +13,17 @@ import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.common.util.componentName
 import com.github.kr328.clash.common.util.setUUID
+import com.github.kr328.clash.common.util.uuid
 import com.github.kr328.clash.service.data.Imported
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.util.importedDir
+import com.github.kr328.clash.service.util.sendProfileUpdateCompleted
+import com.github.kr328.clash.service.util.sendProfileUpdateFailed
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class ProfileReceiver : BroadcastReceiver() {
@@ -29,26 +31,55 @@ class ProfileReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> {
+                val pendingResult = goAsync()
+                val app = context.applicationContext
                 Global.launch {
-                    reset()
-
-                    val service = Intent(Intents.ACTION_PROFILE_SCHEDULE_UPDATES)
-                        .setComponent(ProfileWorker::class.componentName)
-
-                    context.startForegroundServiceCompat(service)
+                    try {
+                        reset()
+                        rescheduleAll(app)
+                    } catch (e: Exception) {
+                        Log.w("Reschedule profile updates failed: ${e.message}", e)
+                    } finally {
+                        pendingResult.finish()
+                    }
                 }
             }
             Intents.ACTION_PROFILE_REQUEST_UPDATE -> {
-                val redirect = intent.setComponent(ProfileWorker::class.componentName)
+                val redirect = Intent(intent).setComponent(ProfileWorker::class.componentName)
 
-                context.startForegroundServiceCompat(redirect)
+                try {
+                    context.startForegroundServiceCompat(redirect)
+                } catch (e: Exception) {
+                    Log.w("Unable to start ProfileWorker in foreground: ${e.message}", e)
+                    val uuid = intent.uuid ?: return
+                    val app = context.applicationContext
+                    val pendingResult = goAsync()
+                    Global.launch {
+                        try {
+                            val imported = ImportedDao().queryByUUID(uuid) ?: return@launch
+                            try {
+                                ProfileProcessor.update(app, imported.uuid, null)
+                                app.sendProfileUpdateCompleted(imported.uuid)
+                                scheduleNext(app, imported)
+                            } catch (updateError: Exception) {
+                                Log.w("Fallback profile update failed: ${updateError.message}", updateError)
+                                app.sendProfileUpdateFailed(imported.uuid, updateError.message ?: "Unknown")
+                                scheduleRetry(app, imported)
+                            }
+                        } catch (inner: Exception) {
+                            Log.w("Profile update recovery failed: ${inner.message}", inner)
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
             }
         }
     }
 
     companion object {
         private val RETRY_DELAY = TimeUnit.MINUTES.toMillis(15)
-        private val failures = ConcurrentHashMap<UUID, Int>()
+        private val failures = HashMap<UUID, Int>()
 
         private val lock = Mutex()
         private var initialized: Boolean = false
@@ -68,6 +99,10 @@ class ProfileReceiver : BroadcastReceiver() {
         }
 
         fun cancelNext(context: Context, imported: Imported) {
+            synchronized(failures) {
+                failures.remove(imported.uuid)
+            }
+
             val intent = pendingIntentOf(context, imported)
 
             context.getSystemService<AlarmManager>()?.cancel(intent)
@@ -82,7 +117,9 @@ class ProfileReceiver : BroadcastReceiver() {
         }
 
         fun scheduleNext(context: Context, imported: Imported) {
-            failures.remove(imported.uuid)
+            synchronized(failures) {
+                failures.remove(imported.uuid)
+            }
 
             val intent = pendingIntentOf(context, imported)
 
@@ -98,7 +135,7 @@ class ProfileReceiver : BroadcastReceiver() {
                 .lastModified()
 
             // file not existed
-            if (last < 0)
+            if (last <= 0L)
                 return
 
             val interval = (imported.interval - (current - last)).coerceAtLeast(0)
@@ -116,7 +153,11 @@ class ProfileReceiver : BroadcastReceiver() {
                 return
 
             // retry after a failed update: 15, 30, 60 ... minutes, never later than the profile's own interval
-            val attempt = failures.merge(imported.uuid, 1) { a, b -> a + b } ?: 1
+            val attempt = synchronized(failures) {
+                val next = (failures[imported.uuid] ?: 0) + 1
+                failures[imported.uuid] = next
+                next
+            }
             val delay = minOf(imported.interval, RETRY_DELAY shl (attempt - 1).coerceAtMost(10))
 
             context.getSystemService<AlarmManager>()

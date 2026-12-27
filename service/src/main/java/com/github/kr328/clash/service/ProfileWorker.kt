@@ -26,7 +26,9 @@ class ProfileWorker : BaseService() {
     private val service: ProfileWorker
         get() = this
 
-    private val jobs = mutableListOf<Job>()
+    private val jobsLock = Any()
+    private val jobs = kotlin.collections.ArrayDeque<Job>()
+    private var lastStartId: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -39,10 +41,29 @@ class ProfileWorker : BaseService() {
             delay(TimeUnit.SECONDS.toMillis(10))
 
             while (true) {
-                jobs.removeFirstOrNull()?.join() ?: break
-            }
+                val nextJob = synchronized(jobsLock) { jobs.removeFirstOrNull() }
+                if (nextJob != null) {
+                    nextJob.join()
+                    continue
+                }
 
-            stopSelf()
+                val stopped = withContext(Dispatchers.Main) {
+                    synchronized(jobsLock) {
+                        if (jobs.isEmpty()) {
+                            if (lastStartId < 0) {
+                                stopSelf()
+                                true
+                            } else {
+                                stopSelfResult(lastStartId)
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                }
+                if (stopped) break
+                delay(50)
+            }
         }
     }
 
@@ -55,24 +76,27 @@ class ProfileWorker : BaseService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
 
-        when (intent?.action) {
-            Intents.ACTION_PROFILE_REQUEST_UPDATE -> {
-                intent.uuid?.also {
+        synchronized(jobsLock) {
+            lastStartId = startId
+            when (intent?.action) {
+                Intents.ACTION_PROFILE_REQUEST_UPDATE -> {
+                    intent.uuid?.also {
+                        val job = launch {
+                            run(it)
+                        }
+
+                        jobs.addLast(job)
+                    }
+                }
+                Intents.ACTION_PROFILE_SCHEDULE_UPDATES -> {
                     val job = launch {
-                        run(it)
+                        ProfileReceiver.rescheduleAll(service)
+
+                        delay(TimeUnit.SECONDS.toMillis(30))
                     }
 
-                    jobs.add(job)
+                    jobs.addLast(job)
                 }
-            }
-            Intents.ACTION_PROFILE_SCHEDULE_UPDATES -> {
-                val job = launch {
-                    ProfileReceiver.rescheduleAll(service)
-
-                    delay(TimeUnit.SECONDS.toMillis(30))
-                }
-
-                jobs.add(job)
             }
         }
 

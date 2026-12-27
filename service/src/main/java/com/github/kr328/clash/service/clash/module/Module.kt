@@ -67,7 +67,9 @@ abstract class Module<E>(val service: Service) {
                 receivers.forEach {
                     it.onReceive(null, null)
 
-                    service.unregisterReceiver(it)
+                    runCatching {
+                        service.unregisterReceiver(it)
+                    }
                 }
 
                 Log.d("$moduleName: destroyed")

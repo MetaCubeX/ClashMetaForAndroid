@@ -50,10 +50,14 @@ class ClashManager(private val context: Context) : IClashManager,
         return Clash.patchSelector(group, name).also {
             val current = store.activeProfile ?: return@also
 
-            if (it) {
-                SelectionDao().setSelected(Selection(current, group, name))
-            } else {
-                SelectionDao().removeSelected(current, group)
+            runCatching {
+                if (it) {
+                    SelectionDao().setSelected(Selection(current, group, name))
+                } else {
+                    SelectionDao().removeSelected(current, group)
+                }
+            }.onFailure { err ->
+                Log.w("Persist selector failed: ${err.message}", err)
             }
         }
     }
@@ -66,6 +70,8 @@ class ClashManager(private val context: Context) : IClashManager,
 
     override fun clearOverride(slot: Clash.OverrideSlot) {
         Clash.clearOverride(slot)
+
+        context.sendOverrideChanged()
     }
 
     override suspend fun healthCheck(group: String) {
@@ -78,11 +84,8 @@ class ClashManager(private val context: Context) : IClashManager,
 
     override fun setLogObserver(observer: ILogObserver?) {
         synchronized(this) {
-            logReceiver?.apply {
-                cancel()
-
-                Clash.forceGc()
-            }
+            logReceiver?.cancel()
+            logReceiver = null
 
             if (observer != null) {
                 logReceiver = Clash.subscribeLogcat().also { c ->
@@ -107,5 +110,82 @@ class ClashManager(private val context: Context) : IClashManager,
                 }
             }
         }
+    }
+
+    override fun queryConnections(): ConnectionSnapshot {
+        return Clash.queryConnections()
+    }
+
+    override fun closeConnection(id: String): Boolean {
+        return Clash.closeConnection(id)
+    }
+
+    override fun closeAllConnections() {
+        Clash.closeAllConnections()
+    }
+
+    override fun queryMemory(): CoreMemoryInfo {
+        return Clash.queryMemory()
+    }
+
+    override fun forceGc() {
+        Clash.forceGc()
+    }
+
+    override fun queryRules(): RuleList {
+        return RuleList(Clash.queryRules())
+    }
+
+    override fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
+        return Clash.setRuleDisabled(index, disabled)
+    }
+
+    override fun flushDnsCache() {
+        Clash.flushDnsCache()
+    }
+
+    override fun flushFakeIpCache(): String? {
+        return Clash.flushFakeIpCache()
+    }
+
+    override suspend fun updateGeoDatabases() {
+        Clash.updateGeoDatabases().await()
+    }
+
+    override fun queryDns(name: String, qType: String): DnsQueryResult {
+        return Clash.queryDns(name, qType)
+    }
+
+    override fun unfixProxy(group: String): Boolean {
+        return Clash.unfixProxy(group).also { unfixed ->
+            if (unfixed) {
+                val current = store.activeProfile ?: return@also
+                runCatching {
+                    SelectionDao().removeSelected(current, group)
+                }.onFailure { err ->
+                    Log.w("Remove selector failed: ${err.message}", err)
+                }
+            }
+        }
+    }
+
+    override fun genX25519KeyPair(): AgeKeyPair {
+        return Clash.genX25519KeyPair()
+    }
+
+    override fun genHybridKeyPair(): AgeKeyPair {
+        return Clash.genHybridKeyPair()
+    }
+
+    override fun veritySecretKeys(secretKeys: String): Boolean {
+        return Clash.veritySecretKeys(secretKeys)
+    }
+
+    override fun toPublicKeys(secretKeys: String): List<String> {
+        return Clash.toPublicKeys(secretKeys)
+    }
+
+    override fun verityPublicKeys(publicKeys: String): Boolean {
+        return Clash.verityPublicKeys(publicKeys)
     }
 }

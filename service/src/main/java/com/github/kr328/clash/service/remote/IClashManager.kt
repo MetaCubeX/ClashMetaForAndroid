@@ -23,4 +23,23 @@ interface IClashManager {
     fun clearOverride(slot: Clash.OverrideSlot)
 
     fun setLogObserver(observer: ILogObserver?)
+
+    fun queryConnections(): ConnectionSnapshot
+    fun closeConnection(id: String): Boolean
+    fun closeAllConnections()
+    fun queryMemory(): CoreMemoryInfo
+    fun forceGc()
+    fun queryRules(): RuleList
+    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean
+    fun flushDnsCache()
+    fun flushFakeIpCache(): String?
+    suspend fun updateGeoDatabases()
+    fun queryDns(name: String, qType: String): DnsQueryResult
+    fun unfixProxy(group: String): Boolean
+
+    fun genX25519KeyPair(): AgeKeyPair
+    fun genHybridKeyPair(): AgeKeyPair
+    fun veritySecretKeys(secretKeys: String): Boolean
+    fun toPublicKeys(secretKeys: String): List<String>
+    fun verityPublicKeys(publicKeys: String): Boolean
 }
