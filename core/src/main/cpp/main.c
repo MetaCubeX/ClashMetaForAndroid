@@ -89,6 +89,16 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeNotifyDnsChanged(JNIEnv *en
 }
 
 JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeNotifyNetworkChanged(JNIEnv *env,
+                                                                          jobject thiz,
+                                                                          jboolean reset_connections,
+                                                                          jlong min_age_ms) {
+    TRACE_METHOD();
+
+    notifyNetworkChanged((int) reset_connections, (int64_t) min_age_ms);
+}
+
+JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeNotifyTimeZoneChanged(JNIEnv *env, jobject thiz,
                                                                            jstring name, jint offset) {
     TRACE_METHOD();

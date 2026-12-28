@@ -26,6 +26,7 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
     private val builder = NotificationCompat.Builder(service, StaticNotificationModule.CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_logo_service)
         .setOngoing(true)
+        .setLocalOnly(true)
         .setColor(service.getColorCompat(R.color.color_clash))
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
@@ -43,43 +44,97 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
 
     private val notificationManager = NotificationManagerCompat.from(service)
 
-    private fun update() {
+    private var currentTitle: String = "Not Selected"
+    private var lastPostedTitle: String? = null
+    private var lastPostedContent: String? = null
+    private var lastPostedSubText: String? = null
+
+    private fun compactTraffic(value: String): String {
+        return if (value.endsWith(" Bytes")) value.dropLast(4) else value
+    }
+
+    private fun compactHeaderTraffic(value: String): String {
+        val space = value.indexOf(' ')
+        if (space <= 0 || space + 1 >= value.length) {
+            return value
+        }
+        val unit = value[space + 1]
+        val dot = value.indexOf('.')
+        val end = when {
+            dot < 0 || dot >= space -> space
+            dot >= 2 -> dot
+            dot + 2 <= space && value[dot + 1] != '0' -> dot + 2
+            else -> dot
+        }
+        return buildString(end + 1) {
+            append(value, 0, end)
+            append(unit)
+        }
+    }
+
+    private fun update(force: Boolean = false) {
+        val activeProfile = StatusProvider.currentProfile
+        if (activeProfile != null) {
+            currentTitle = activeProfile
+        } else if (!force) {
+            return
+        }
+
         val now = Clash.queryTrafficNow()
         val total = Clash.queryTrafficTotal()
 
-        val uploading = now.trafficUpload()
-        val downloading = now.trafficDownload()
-        val uploaded = total.trafficUpload()
-        val downloaded = total.trafficDownload()
+        val downloadSpeed = "${compactTraffic(now.trafficDownload())}/s"
+        val uploadSpeed = "${compactTraffic(now.trafficUpload())}/s"
+        val downloaded = compactHeaderTraffic(compactTraffic(total.trafficDownload()))
+        val uploaded = compactHeaderTraffic(compactTraffic(total.trafficUpload()))
+
+        val subText = service.getString(
+            R.string.clash_notification_used_summary,
+            downloaded, uploaded
+        )
+        val contentText = service.getString(
+            R.string.clash_notification_speed_compact,
+            downloadSpeed, uploadSpeed
+        )
+
+        // Skip redundant notification updates when rendered text is unchanged.
+        if (!force &&
+            currentTitle == lastPostedTitle &&
+            contentText == lastPostedContent &&
+            subText == lastPostedSubText
+        ) {
+            return
+        }
+
+        lastPostedTitle = currentTitle
+        lastPostedContent = contentText
+        lastPostedSubText = subText
 
         val notification = builder
-            .setContentText(
-                service.getString(
-                    R.string.clash_notification_content,
-                    "$uploading/s", "$downloading/s"
-                )
-            )
-            .setSubText(
-                service.getString(
-                    R.string.clash_notification_content,
-                    uploaded, downloaded
-                )
-            )
+            .setContentTitle(currentTitle)
+            .setContentText(contentText)
+            .setSubText(subText)
             .build()
 
         notificationManager.notify(R.id.nf_clash_status, notification)
     }
 
     override suspend fun run() = coroutineScope {
-        var shouldUpdate = service.getSystemService<PowerManager>()?.isInteractive ?: true
-
         val screenToggle = receiveBroadcast(false, Channel.CONFLATED) {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
 
         val profileLoaded = receiveBroadcast(capacity = Channel.CONFLATED) {
             addAction(Intents.ACTION_PROFILE_LOADED)
+        }
+
+        var shouldUpdate = service.getSystemService<PowerManager>()?.isInteractive ?: true
+
+        StatusProvider.currentProfile?.let {
+            currentTitle = it
+            update(force = true)
         }
 
         val ticker = ticker(TimeUnit.SECONDS.toMillis(1))
@@ -88,14 +143,17 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
             select<Unit> {
                 screenToggle.onReceive {
                     when (it.action) {
-                        Intent.ACTION_SCREEN_ON ->
+                        Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                             shouldUpdate = true
+                            update(force = true)
+                        }
                         Intent.ACTION_SCREEN_OFF ->
                             shouldUpdate = false
                     }
                 }
                 profileLoaded.onReceive {
-                    builder.setContentTitle(StatusProvider.currentProfile ?: "Not selected")
+                    currentTitle = StatusProvider.currentProfile ?: "Not selected"
+                    update(force = true)
                 }
                 if (shouldUpdate) {
                     ticker.onReceive {

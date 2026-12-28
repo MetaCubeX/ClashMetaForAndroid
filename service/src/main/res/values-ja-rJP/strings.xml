@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clash_notification_used_summary">使用↓%1$s ↑%2$s</string>
+    <string name="clash_notification_speed_compact">速度 ↓ %1$s · ↑ %2$s</string>
     <string name="clash_service_status_channel">Clashステータス</string>
     <string name="profile_service_status">プロファイルサービスのステータス</string>
     <string name="profile_process_status">プロファイルの処理状況</string>

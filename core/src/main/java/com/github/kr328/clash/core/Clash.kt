@@ -54,6 +54,10 @@ object Clash {
         Bridge.nativeNotifyDnsChanged(dns.toSet().joinToString(separator = ","))
     }
 
+    fun notifyNetworkChanged(resetConnections: Boolean, minAgeMs: Long = 0L) {
+        Bridge.nativeNotifyNetworkChanged(resetConnections, minAgeMs)
+    }
+
     fun notifyTimeZoneChanged(name: String, offset: Int) {
         Bridge.nativeNotifyTimeZoneChanged(name, offset)
     }

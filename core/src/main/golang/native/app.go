@@ -36,6 +36,11 @@ func notifyDnsChanged(dnsList C.c_string) {
 	app.NotifyDnsChanged(d)
 }
 
+//export notifyNetworkChanged
+func notifyNetworkChanged(resetConnections C.int, minAgeMs C.int64_t) {
+	app.NotifyNetworkChanged(resetConnections != 0, int64(minAgeMs))
+}
+
 //export notifyInstalledAppsChanged
 func notifyInstalledAppsChanged(uids C.c_string) {
 	u := C.GoString(uids)
