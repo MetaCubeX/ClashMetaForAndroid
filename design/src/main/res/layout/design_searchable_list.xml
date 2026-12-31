@@ -13,26 +13,28 @@
             android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
         <com.github.kr328.clash.design.view.ActivityBarLayout
             android:id="@+id/activity_bar_layout" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:paddingTop="@{self.surface.insets.top}">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center_vertical" android:orientation="horizontal" android:paddingEnd="@dimen/item_tailing_margin">
-                <include layout="@layout/common_activity_bar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
-                <ImageView android:id="@+id/search_view" android:layout_width="@dimen/item_tailing_component_size"
-                    android:layout_height="@dimen/item_tailing_component_size" android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true" android:contentDescription="@string/search" android:focusable="true"
-                    android:padding="@dimen/toolbar_image_action_padding" android:src="@drawable/ic_baseline_search" />
-                <ImageView android:id="@+id/action_view" android:layout_width="@dimen/item_tailing_component_size"
-                    android:layout_height="@dimen/item_tailing_component_size" android:layout_marginStart="@dimen/item_tailing_margin"
-                    android:background="?attr/selectableItemBackgroundBorderless" android:clickable="true"
-                    android:contentDescription="@string/close" android:focusable="true" android:padding="@dimen/toolbar_image_action_padding" />
+            android:paddingTop="@{self.surface.insets.top}">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal" android:paddingEnd="@dimen/item_tailing_margin">
+                    <include layout="@layout/common_activity_bar" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+                    <ImageView android:id="@+id/search_view" android:layout_width="@dimen/item_tailing_component_size"
+                        android:layout_height="@dimen/item_tailing_component_size" android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true" android:contentDescription="@string/search" android:focusable="true"
+                        android:padding="@dimen/toolbar_image_action_padding" android:src="@drawable/ic_baseline_search" />
+                    <ImageView android:id="@+id/action_view" android:layout_width="@dimen/item_tailing_component_size"
+                        android:layout_height="@dimen/item_tailing_component_size" android:layout_marginStart="@dimen/item_tailing_margin"
+                        android:background="?attr/selectableItemBackgroundBorderless" android:clickable="true"
+                        android:contentDescription="@string/close" android:focusable="true" android:padding="@dimen/toolbar_image_action_padding" />
+                </LinearLayout>
+                <EditText android:id="@+id/search_input" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp" android:layout_marginBottom="4dp" android:hint="@string/search"
+                    android:imeOptions="actionSearch" android:importantForAutofill="no" android:inputType="text"
+                    android:maxLines="1" android:visibility="gone" />
+                <TextView android:id="@+id/summary_view" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:alpha="0.72" android:paddingHorizontal="16dp" android:paddingBottom="8dp"
+                    android:textSize="12sp" android:visibility="gone" />
             </LinearLayout>
-            <EditText android:id="@+id/search_input" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp" android:layout_marginBottom="4dp" android:hint="@string/search"
-                android:imeOptions="actionSearch" android:importantForAutofill="no" android:inputType="text"
-                android:maxLines="1" android:visibility="gone" />
-            <TextView android:id="@+id/summary_view" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:alpha="0.72" android:paddingHorizontal="16dp" android:paddingBottom="8dp"
-                android:textSize="12sp" android:visibility="gone" />
         </com.github.kr328.clash.design.view.ActivityBarLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

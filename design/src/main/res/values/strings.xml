@@ -24,7 +24,6 @@
     <string name="help">Help</string>
     <string name="about">About</string>
 
-    <string name="copied">Copied</string>
 
     <string name="recently">Recently</string>
 
@@ -374,20 +373,41 @@
     <string name="shortcut_stop_short">Stop Clash</string>
     <string name="shortcut_stop_long">Stop Clash service</string>
 
+    <string name="reset_connections_on_network_change">Reset connections on network change</string>
+    <string name="reset_connections_on_network_change_summary">Close active connections when switching networks to prevent stalled sockets</string>
     <string name="connections">Connections</string>
     <string name="rules">Rules</string>
     <string name="close_all_connections">Close All Connections</string>
-    <string name="close_all_connections_confirm">Close all active connections?</string>
-    <string name="connection_detail">Connection Details</string>
-    <string name="connection_host">Host</string>
-    <string name="connection_source">Source</string>
-    <string name="connection_type">Type</string>
-    <string name="connection_chain">Chain</string>
-    <string name="connection_process">Process</string>
-    <string name="connection_traffic">Traffic</string>
-    <string name="copy">Copy</string>
-    <string name="format_connection_used">Used ↓ %1$s  ↑ %2$s</string>
-    <string name="format_connections_summary">%1$d active · ↓ %2$s ↑ %3$s · Total ↓ %4$s ↑ %5$s</string>
+    <string name="close_all_connections_confirm">Close all active proxy connections?</string>
+    <string name="close_connection">Close Connection</string>
+    <string name="connection_closed">Connection closed</string>
+    <string name="all_connections_closed">All connections closed</string>
+    <string name="search_connections_hint">Filter host, IP, process, rule, or proxy</string>
+    <string name="auto_refresh">Auto Refresh</string>
+    <string name="no_active_connections">No active connections</string>
+    <string name="connections_live">LIVE</string>
+    <string name="connections_paused">PAUSED</string>
+    <string name="connection_status_active">Active</string>
+    <string name="connection_status_closed">Closed</string>
+    <string name="connection_upload">Upload</string>
+    <string name="connection_download">Download</string>
+    <string name="connection_field_target">Target</string>
+    <string name="connection_field_dest_ip">Destination IP</string>
+    <string name="connection_field_source">Source</string>
+    <string name="connection_field_type">Protocol</string>
+    <string name="connection_field_process">Process</string>
+    <string name="connection_field_rule">Matched Rule</string>
+    <string name="connection_field_chain">Proxy Chain</string>
+    <string name="connection_field_id">Connection ID</string>
+    <string name="connection_field_started">Started</string>
+    <string name="connection_info_header">Connection Info · Tap any field to copy</string>
+    <string name="connections_active_count">%1$d active</string>
+    <string name="connection_core_memory">Core</string>
+    <string name="connection_total_prefix">Used %1$s</string>
+    <string name="connection_cumulative_label">Used</string>
+    <string name="copy_target">Copy Target</string>
+    <string name="copy_all">Copy All</string>
+    <string name="copied">Copied</string>
     <string name="format_rules_count">%d rules</string>
     <string name="format_rules_filtered">%1$d / %2$d rules</string>
 </resources>

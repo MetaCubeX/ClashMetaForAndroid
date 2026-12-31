@@ -218,9 +218,9 @@ object Clash {
         )
     }
 
-    fun queryConnections(): ConnectionsSnapshot {
+    fun queryConnections(): ConnectionSnapshot {
         return ConfigurationOverrideJson.decodeFromString(
-            ConnectionsSnapshot.serializer(),
+            ConnectionSnapshot.serializer(),
             Bridge.nativeQueryConnections()
         )
     }

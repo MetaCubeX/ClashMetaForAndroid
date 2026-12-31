@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.core.model.Rule
 import com.github.kr328.clash.design.databinding.DesignSearchableListBinding
@@ -23,11 +24,27 @@ class RulesDesign(context: Context) : Design<RulesDesign.Request>(context) {
     override val root: View get() = binding.root
 
     init {
-        binding.bindSearchableChrome(
-            context, this, adapter, R.drawable.ic_baseline_sync, R.string.update,
-            onAction = { requests.trySend(Request.Refresh) },
-            onQuery = { query = it; launch { applyFilter() } },
-        )
+        binding.self = this
+        binding.activityBarLayout.applyFrom(context)
+        binding.recyclerList.applyLinearAdapter(context, adapter)
+        binding.recyclerList.bindAppBarElevation(binding.activityBarLayout)
+        binding.activityBarLayout.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            if (binding.recyclerList.paddingTop != v.height) {
+                binding.recyclerList.setPaddingRelative(0, v.height, 0, binding.recyclerList.paddingBottom)
+            }
+        }
+        binding.actionView.setImageResource(R.drawable.ic_baseline_sync)
+        binding.actionView.contentDescription = context.getString(R.string.update)
+        binding.actionView.setOnClickListener { requests.trySend(Request.Refresh) }
+        binding.searchView.setOnClickListener {
+            val show = binding.searchInput.visibility != View.VISIBLE
+            binding.searchInput.visibility = if (show) View.VISIBLE else View.GONE
+            if (!show) binding.searchInput.setText("") else binding.searchInput.requestFocus()
+        }
+        binding.searchInput.doAfterTextChanged {
+            query = it?.toString()?.trim().orEmpty()
+            launch { applyFilter() }
+        }
     }
 
     suspend fun patchRules(rules: List<Rule>) { allRules = rules; applyFilter() }

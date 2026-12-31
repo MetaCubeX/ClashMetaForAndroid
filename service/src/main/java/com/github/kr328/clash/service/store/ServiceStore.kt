@@ -65,4 +65,9 @@ class ServiceStore(context: Context) {
         key = "dynamic_notification",
         defaultValue = true
     )
+
+    var resetConnectionsOnNetworkChange by store.boolean(
+        key = "reset_connections_on_network_change",
+        defaultValue = true
+    )
 }

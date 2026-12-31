@@ -1,28 +1,148 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground" android:clickable="true"
-    android:focusable="true" android:orientation="vertical"
-    android:paddingHorizontal="16dp" android:paddingVertical="10dp" tools:ignore="Overdraw">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <TextView android:id="@+id/host_view" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle2" />
-        <ImageView android:id="@+id/close_view" android:layout_width="32dp" android:layout_height="32dp"
-            android:layout_marginStart="8dp" android:background="?attr/selectableItemBackgroundBorderless"
-            android:clickable="true" android:contentDescription="@string/close" android:focusable="true"
-            android:padding="6dp" android:src="@drawable/ic_baseline_close" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/card_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="12dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="4dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:id="@+id/row_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="11dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="11dp">
+
+        <View
+            android:id="@+id/activity_bar"
+            android:layout_width="3dp"
+            android:layout_height="match_parent"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginBottom="2dp"
+            android:minHeight="44dp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Top Row: Full untruncated Host:Port + subtle 28dp Close icon -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="top"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/target_view"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="?attr/colorControlNormal"
+                    android:textSize="14sp" />
+
+                <ImageView
+                    android:id="@+id/close_view"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginTop="-3dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/close_connection"
+                    android:focusable="true"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_baseline_close" />
+            </LinearLayout>
+
+            <!-- Meta Row: Compact Protocol badge chip + untruncated type/rule/process -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="top"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/protocol_badge_view"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingStart="6dp"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="6dp"
+                    android:paddingBottom="1dp"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/meta_view"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Chain Row: Full untruncated proxy chain -->
+            <TextView
+                android:id="@+id/chain_view"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="12sp" />
+
+            <!-- Traffic Row: Usage icon + cumulative usage left + permanent live speed pill right -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/usage_icon_view"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginEnd="4dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_connection_usage" />
+
+                <TextView
+                    android:id="@+id/traffic_view"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFeatureSettings="tnum"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/speed_view"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:paddingStart="7dp"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="7dp"
+                    android:paddingBottom="2dp"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-    <TextView android:id="@+id/meta_view" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="2dp" android:alpha="0.72" android:textSize="12sp" />
-    <TextView android:id="@+id/chain_view" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="2dp" android:textColor="?attr/colorPrimary" android:textSize="12sp" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:orientation="horizontal">
-        <TextView android:id="@+id/traffic_view" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:alpha="0.72" android:textSize="12sp" />
-        <TextView android:id="@+id/speed_view" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:textSize="12sp" />
-    </LinearLayout>
-</LinearLayout>
+</FrameLayout>

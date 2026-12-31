@@ -12,7 +12,7 @@ interface IClashManager {
     fun queryProxyGroup(name: String, proxySort: ProxySort): ProxyGroup
     fun queryConfiguration(): UiConfiguration
     fun queryProviders(): ProviderList
-    fun queryConnections(): ConnectionsSnapshot
+    fun queryConnections(): ConnectionSnapshot
     fun closeConnection(id: String)
     fun queryRules(): RuleList
 

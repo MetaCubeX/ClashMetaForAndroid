@@ -42,7 +42,7 @@ class ClashManager(private val context: Context) : IClashManager,
         return ProviderList(Clash.queryProviders())
     }
 
-    override fun queryConnections(): ConnectionsSnapshot {
+    override fun queryConnections(): ConnectionSnapshot {
         return Clash.queryConnections()
     }
 

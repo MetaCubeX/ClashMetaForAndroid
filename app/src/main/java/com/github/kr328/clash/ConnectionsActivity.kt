@@ -1,35 +1,93 @@
 package com.github.kr328.clash
 
 import com.github.kr328.clash.common.util.ticker
-import com.github.kr328.clash.core.model.ConnectionsSnapshot
 import com.github.kr328.clash.design.ConnectionsDesign
+import com.github.kr328.clash.design.R
+import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.util.withClash
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
-import java.util.concurrent.TimeUnit
 
 class ConnectionsActivity : BaseActivity<ConnectionsDesign>() {
     override suspend fun main() {
         val design = ConnectionsDesign(this)
         setContentDesign(design)
-        suspend fun refresh() = design.patchSnapshot(
-            if (clashRunning) runCatching { withClash { queryConnections() } }.getOrDefault(ConnectionsSnapshot())
-            else ConnectionsSnapshot()
-        )
-        refresh()
-        val ticker = ticker(TimeUnit.SECONDS.toMillis(1))
+
+        suspend fun refreshNow() {
+            if (!clashRunning) return
+            val snapshot = try {
+                withClash { queryConnections() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return
+            }
+            design.patchSnapshot(snapshot)
+        }
+
+        refreshNow()
+
+        val refreshTicker = ticker(500L)
+
         while (isActive) {
             select<Unit> {
                 events.onReceive {
-                    if (it in setOf(Event.ActivityStart, Event.ClashStart, Event.ProfileLoaded, Event.ClashStop)) refresh()
+                    when (it) {
+                        Event.ActivityStart -> {
+                            design.setAnimationsActive(true)
+                            if (!clashRunning) finish() else refreshNow()
+                        }
+                        Event.ActivityStop -> design.setAnimationsActive(false)
+                        Event.ClashStart, Event.ProfileLoaded -> refreshNow()
+                        Event.ClashStop -> finish()
+                        else -> Unit
+                    }
                 }
                 design.requests.onReceive { req ->
-                    if (clashRunning) runCatching {
-                        withClash { closeConnection(if (req is ConnectionsDesign.Request.Close) req.id else "") }
+                    when (req) {
+                        ConnectionsDesign.Request.Refresh -> refreshNow()
+                        is ConnectionsDesign.Request.CloseOne -> {
+                            if (clashRunning) {
+                                val ok = try {
+                                    withClash { closeConnection(req.id) }
+                                    true
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (ok) {
+                                    design.showToast(R.string.connection_closed, ToastDuration.Short)
+                                }
+                                refreshNow()
+                            }
+                        }
+                        ConnectionsDesign.Request.CloseAll -> {
+                            if (clashRunning) {
+                                val ok = try {
+                                    withClash { closeConnection("") }
+                                    true
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (ok) {
+                                    design.showToast(R.string.all_connections_closed, ToastDuration.Short)
+                                }
+                                refreshNow()
+                            }
+                        }
                     }
-                    refresh()
                 }
-                if (activityStarted && clashRunning) ticker.onReceive { refresh() }
+                if (activityStarted && design.autoRefresh) {
+                    refreshTicker.onReceive {
+                        if (design.autoRefresh) {
+                            refreshNow()
+                        }
+                    }
+                }
             }
         }
     }

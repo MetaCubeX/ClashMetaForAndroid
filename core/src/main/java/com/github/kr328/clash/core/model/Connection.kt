@@ -7,39 +7,105 @@ import com.github.kr328.clash.common.util.writeToParcelSlice
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Connection(
-    val id: String = "", val network: String = "", val type: String = "",
-    val host: String = "", val source: String = "", val chains: List<String> = emptyList(),
-    val rule: String = "", val rulePayload: String = "", val upload: Long = 0L,
-    val download: Long = 0L, val startMs: Long = 0L, val process: String = "",
+data class ConnectionItem(
+    val id: String = "",
+    val network: String = "",
+    val type: String = "",
+    val host: String = "",
+    val destinationIP: String = "",
+    val destinationPort: Int = 0,
+    val sourceIP: String = "",
+    val sourcePort: Int = 0,
+    val process: String = "",
+    val rule: String = "",
+    val rulePayload: String = "",
+    val chains: List<String> = emptyList(),
+    val upload: Long = 0L,
+    val download: Long = 0L,
+    val start: Long = 0L,
 ) : Parcelable {
-    override fun describeContents() = 0
-    override fun writeToParcel(p: Parcel, flags: Int) {
-        p.writeString(id); p.writeString(network); p.writeString(type); p.writeString(host)
-        p.writeString(source); p.writeStringList(chains); p.writeString(rule); p.writeString(rulePayload)
-        p.writeLong(upload); p.writeLong(download); p.writeLong(startMs); p.writeString(process)
+    val displayTarget: String
+        get() {
+            val addr = host.ifBlank { destinationIP }
+            if (destinationPort <= 0) return addr
+            val formattedAddr = if (addr.contains(':') && !addr.startsWith('[')) "[$addr]" else addr
+            return "$formattedAddr:$destinationPort"
+        }
+
+    val displayChain: String
+        get() = chains.asReversed().joinToString(" → ")
+
+    val displayRule: String
+        get() = if (rulePayload.isBlank()) rule else "$rule ($rulePayload)"
+
+    override fun writeToParcel(parcel: Parcel, flags: Int) {
+        parcel.writeString(id)
+        parcel.writeString(network)
+        parcel.writeString(type)
+        parcel.writeString(host)
+        parcel.writeString(destinationIP)
+        parcel.writeInt(destinationPort)
+        parcel.writeString(sourceIP)
+        parcel.writeInt(sourcePort)
+        parcel.writeString(process)
+        parcel.writeString(rule)
+        parcel.writeString(rulePayload)
+        parcel.writeStringList(chains)
+        parcel.writeLong(upload)
+        parcel.writeLong(download)
+        parcel.writeLong(start)
     }
-    companion object CREATOR : Parcelable.Creator<Connection> {
-        override fun createFromParcel(p: Parcel) = Connection(
-            p.readString() ?: "", p.readString() ?: "", p.readString() ?: "", p.readString() ?: "",
-            p.readString() ?: "", p.createStringArrayList() ?: emptyList(), p.readString() ?: "",
-            p.readString() ?: "", p.readLong(), p.readLong(), p.readLong(), p.readString() ?: "",
+
+    override fun describeContents(): Int = 0
+
+    companion object CREATOR : Parcelable.Creator<ConnectionItem> {
+        override fun createFromParcel(parcel: Parcel): ConnectionItem = ConnectionItem(
+            id = parcel.readString().orEmpty(),
+            network = parcel.readString().orEmpty(),
+            type = parcel.readString().orEmpty(),
+            host = parcel.readString().orEmpty(),
+            destinationIP = parcel.readString().orEmpty(),
+            destinationPort = parcel.readInt(),
+            sourceIP = parcel.readString().orEmpty(),
+            sourcePort = parcel.readInt(),
+            process = parcel.readString().orEmpty(),
+            rule = parcel.readString().orEmpty(),
+            rulePayload = parcel.readString().orEmpty(),
+            chains = parcel.createStringArrayList() ?: emptyList(),
+            upload = parcel.readLong(),
+            download = parcel.readLong(),
+            start = parcel.readLong(),
         )
-        override fun newArray(size: Int) = arrayOfNulls<Connection>(size)
+
+        override fun newArray(size: Int): Array<ConnectionItem?> = arrayOfNulls(size)
     }
 }
 
 @Serializable
-data class ConnectionsSnapshot(
-    val uploadTotal: Long = 0L, val downloadTotal: Long = 0L, val connections: List<Connection> = emptyList(),
+data class ConnectionSnapshot(
+    val downloadTotal: Long = 0L,
+    val uploadTotal: Long = 0L,
+    val memory: Long = 0L,
+    val connections: List<ConnectionItem> = emptyList(),
 ) : Parcelable {
-    override fun describeContents() = 0
-    override fun writeToParcel(p: Parcel, flags: Int) {
-        p.writeLong(uploadTotal); p.writeLong(downloadTotal); connections.writeToParcelSlice(p, flags)
+    override fun writeToParcel(parcel: Parcel, flags: Int) {
+        parcel.writeLong(downloadTotal)
+        parcel.writeLong(uploadTotal)
+        parcel.writeLong(memory)
+        connections.writeToParcelSlice(parcel, flags)
     }
-    companion object CREATOR : Parcelable.Creator<ConnectionsSnapshot> {
-        override fun createFromParcel(p: Parcel) =
-            ConnectionsSnapshot(p.readLong(), p.readLong(), Connection.createListFromParcelSlice(p, 0, 50))
-        override fun newArray(size: Int) = arrayOfNulls<ConnectionsSnapshot>(size)
+
+    override fun describeContents(): Int = 0
+
+    companion object CREATOR : Parcelable.Creator<ConnectionSnapshot> {
+        override fun createFromParcel(parcel: Parcel): ConnectionSnapshot {
+            val downloadTotal = parcel.readLong()
+            val uploadTotal = parcel.readLong()
+            val memory = parcel.readLong()
+            val connections = ConnectionItem.createListFromParcelSlice(parcel, 0, 50)
+            return ConnectionSnapshot(downloadTotal, uploadTotal, memory, connections)
+        }
+
+        override fun newArray(size: Int): Array<ConnectionSnapshot?> = arrayOfNulls(size)
     }
 }

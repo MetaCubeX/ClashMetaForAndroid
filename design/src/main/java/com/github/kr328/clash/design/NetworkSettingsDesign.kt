@@ -54,6 +54,12 @@ class NetworkSettingsDesign(
                 }
             }
 
+            switch(
+                value = srvStore::resetConnectionsOnNetworkChange,
+                title = R.string.reset_connections_on_network_change,
+                summary = R.string.reset_connections_on_network_change_summary,
+            )
+
             category(R.string.vpn_service_options)
 
             switch(

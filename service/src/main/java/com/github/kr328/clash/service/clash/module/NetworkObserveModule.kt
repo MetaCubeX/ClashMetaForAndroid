@@ -3,12 +3,19 @@ package com.github.kr328.clash.service.clash.module
 import android.app.Service
 import android.net.*
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.getSystemService
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.asSocketAddressText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
@@ -16,7 +23,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 class NetworkObserveModule(service: Service) : Module<Network>(service) {
     private val connectivity = service.getSystemService<ConnectivityManager>()!!
+    private val serviceStore = ServiceStore(service)
     private val networks: Channel<Network> = Channel(Channel.UNLIMITED)
+    private val resetSignals: Channel<Unit> = Channel(Channel.CONFLATED)
     private val request = NetworkRequest.Builder().apply {
         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -31,7 +40,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
         @Volatile var dnsList: List<InetAddress> = emptyList(),
         @Volatile var capabilities: NetworkCapabilities? = null
     ) {
-        fun isAvailable(): Boolean = losingMs < System.currentTimeMillis()
+        fun isAvailable(): Boolean = losingMs < SystemClock.elapsedRealtime()
     }
 
     private val networkInfos = ConcurrentHashMap<Network, NetworkInfo>()
@@ -40,6 +49,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
     private var curBestNetwork: Network? = null
     private var curDnsList = emptyList<String>()
     private var lastEmittedNetwork: Network? = null
+    private var offlineSinceElapsedMs: Long = 0L
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -53,7 +63,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
 
         override fun onLosing(network: Network, maxMsToLive: Int) {
             Log.i("NetworkObserve onLosing network=$network")
-            networkInfos[network]?.losingMs = System.currentTimeMillis() + maxMsToLive
+            networkInfos[network]?.losingMs = SystemClock.elapsedRealtime() + maxMsToLive
             notifyDnsChange()
         }
 
@@ -131,7 +141,9 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
 
     private fun notifyDnsChange() {
         var nextDns: List<String>? = null
+        var shouldReset = false
         synchronized(stateLock) {
+            val now = SystemClock.elapsedRealtime()
             val bestWithDns = networkInfos.asSequence()
                 .filter { it.value.dnsList.isNotEmpty() }
                 .minByOrNull { networkToInt(it) }
@@ -148,16 +160,35 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
                 }
             }
             val bestNet = networkInfos.asSequence().minByOrNull { networkToInt(it) }?.key
-            if (bestNet != null && bestNet != lastEmittedNetwork) {
-                lastEmittedNetwork = bestNet
-                networks.trySend(bestNet)
+            if (bestNet == null) {
+                if (lastEmittedNetwork != null && offlineSinceElapsedMs == 0L) {
+                    offlineSinceElapsedMs = now
+                }
+            } else {
+                val prev = lastEmittedNetwork
+                val reconnectedAfterDrop = offlineSinceElapsedMs > 0L && (now - offlineSinceElapsedMs) >= OFFLINE_RESET_MS
+                offlineSinceElapsedMs = 0L
+                if (bestNet != prev) {
+                    lastEmittedNetwork = bestNet
+                    networks.trySend(bestNet)
+                    if (prev != null) {
+                        shouldReset = true
+                    }
+                } else if (reconnectedAfterDrop) {
+                    shouldReset = true
+                }
             }
         }
         nextDns?.let { Clash.notifyDnsChanged(it) }
+        if (shouldReset && serviceStore.resetConnectionsOnNetworkChange) {
+            resetSignals.trySend(Unit)
+        }
     }
 
-    override suspend fun run() {
+    override suspend fun run() = coroutineScope {
         register()
+        var resetJob: Job? = null
+        var lastResetElapsedMs = 0L
 
         try {
             while (true) {
@@ -167,12 +198,31 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
 
                         false
                     }
+                    resetSignals.onReceive {
+                        resetJob?.cancel()
+                        resetJob = launch(Dispatchers.IO) {
+                            delay(RESET_DEBOUNCE_MS)
+                            val now = SystemClock.elapsedRealtime()
+                            val remaining = RESET_COOLDOWN_MS - (now - lastResetElapsedMs)
+                            if (remaining > 0L) {
+                                delay(remaining)
+                            }
+                            if (serviceStore.resetConnectionsOnNetworkChange) {
+                                lastResetElapsedMs = SystemClock.elapsedRealtime()
+                                Log.i("NetworkObserve reset connections after network switch")
+                                Clash.closeConnection("")
+                            }
+                        }
+
+                        false
+                    }
                 }
                 if (quit) {
-                    return
+                    return@coroutineScope
                 }
             }
         } finally {
+            resetJob?.cancel()
             withContext(NonCancellable) {
                 unregister()
 
@@ -180,5 +230,11 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
                 Clash.notifyDnsChanged(emptyList())
             }
         }
+    }
+
+    private companion object {
+        private const val RESET_DEBOUNCE_MS = 300L
+        private const val RESET_COOLDOWN_MS = 2000L
+        private const val OFFLINE_RESET_MS = 1500L
     }
 }
