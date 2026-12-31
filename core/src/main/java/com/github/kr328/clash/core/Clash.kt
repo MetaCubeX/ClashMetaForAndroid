@@ -218,6 +218,24 @@ object Clash {
         )
     }
 
+    fun queryConnections(): ConnectionsSnapshot {
+        return ConfigurationOverrideJson.decodeFromString(
+            ConnectionsSnapshot.serializer(),
+            Bridge.nativeQueryConnections()
+        )
+    }
+
+    fun closeConnection(id: String = "") {
+        Bridge.nativeCloseConnection(id)
+    }
+
+    fun queryRules(): List<Rule> {
+        return ConfigurationOverrideJson.decodeFromString(
+            ListSerializer(Rule.serializer()),
+            Bridge.nativeQueryRules()
+        )
+    }
+
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {
         return Channel<LogMessage>(32).apply {
             Bridge.nativeSubscribeLogcat(object : LogcatInterface {

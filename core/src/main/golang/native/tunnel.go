@@ -96,6 +96,21 @@ func queryProviders() *C.char {
 	return marshalJson(tunnel.QueryProviders())
 }
 
+//export queryConnections
+func queryConnections() *C.char {
+	return marshalJson(tunnel.QueryConnections())
+}
+
+//export closeConnection
+func closeConnection(id C.c_string) {
+	tunnel.CloseConnection(C.GoString(id))
+}
+
+//export queryRules
+func queryRules() *C.char {
+	return marshalJson(tunnel.QueryRules())
+}
+
 //export updateProvider
 func updateProvider(completable unsafe.Pointer, pType C.c_string, name C.c_string) {
 	go func(pType, name string) {

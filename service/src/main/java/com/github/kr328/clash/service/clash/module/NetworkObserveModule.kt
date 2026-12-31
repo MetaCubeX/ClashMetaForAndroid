@@ -28,44 +28,51 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
 
     private data class NetworkInfo(
         @Volatile var losingMs: Long = 0,
-        @Volatile var dnsList: List<InetAddress> = emptyList()
+        @Volatile var dnsList: List<InetAddress> = emptyList(),
+        @Volatile var capabilities: NetworkCapabilities? = null
     ) {
         fun isAvailable(): Boolean = losingMs < System.currentTimeMillis()
     }
 
     private val networkInfos = ConcurrentHashMap<Network, NetworkInfo>()
+    private val stateLock = Any()
 
-    @Volatile
+    private var curBestNetwork: Network? = null
     private var curDnsList = emptyList<String>()
+    private var lastEmittedNetwork: Network? = null
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             Log.i("NetworkObserve onAvailable network=$network")
-            networkInfos[network] = NetworkInfo()
+            val existing = networkInfos.putIfAbsent(network, NetworkInfo())
+            if (existing != null) {
+                existing.losingMs = 0
+                notifyDnsChange()
+            }
         }
 
         override fun onLosing(network: Network, maxMsToLive: Int) {
             Log.i("NetworkObserve onLosing network=$network")
             networkInfos[network]?.losingMs = System.currentTimeMillis() + maxMsToLive
             notifyDnsChange()
-
-            networks.trySend(network)
         }
 
         override fun onLost(network: Network) {
             Log.i("NetworkObserve onLost network=$network")
             networkInfos.remove(network)
             notifyDnsChange()
+        }
 
-            networks.trySend(network)
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            val info = networkInfos[network] ?: return
+            info.capabilities = networkCapabilities
+            notifyDnsChange()
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
             Log.i("NetworkObserve onLinkPropertiesChanged network=$network $linkProperties")
             networkInfos[network]?.dnsList = linkProperties.dnsServers
             notifyDnsChange()
-
-            networks.trySend(network)
         }
 
         override fun onUnavailable() {
@@ -98,11 +105,11 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
     }
 
     private fun networkToInt(entry: Map.Entry<Network, NetworkInfo>): Int {
-        val capabilities = connectivity.getNetworkCapabilities(entry.key)
-        // calculate priority based on transport type, available state
+        val capabilities = entry.value.capabilities ?: connectivity.getNetworkCapabilities(entry.key)
+        // calculate priority based on transport type, validated state, available state
         // lower value means higher priority
         // wifi > ethernet > usb tethering > bluetooth tethering > cellular > satellite > other
-        return when {
+        val transportScore = when {
             capabilities == null -> 100
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> 90
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 0
@@ -113,18 +120,40 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE) -> 5
             // TRANSPORT_LOWPAN / TRANSPORT_THREAD / TRANSPORT_WIFI_AWARE are not for general internet access, which will not set as default route.
             else -> 20
-        } + (if (entry.value.isAvailable()) 0 else 10)
+        }
+        val unvalidatedPenalty = if (
+            capabilities != null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        ) 30 else 0
+        return transportScore + unvalidatedPenalty + (if (entry.value.isAvailable()) 0 else 10)
     }
 
     private fun notifyDnsChange() {
-        val dnsList = (networkInfos.asSequence().minByOrNull { networkToInt(it) }?.value?.dnsList
-            ?: emptyList()).map { x -> x.asSocketAddressText(53) }
-        val prevDnsList = curDnsList
-        if (dnsList.isNotEmpty() && prevDnsList != dnsList) {
-            Log.i("notifyDnsChange $prevDnsList -> $dnsList")
-            curDnsList = dnsList
-            Clash.notifyDnsChanged(dnsList)
+        var nextDns: List<String>? = null
+        synchronized(stateLock) {
+            val bestWithDns = networkInfos.asSequence()
+                .filter { it.value.dnsList.isNotEmpty() }
+                .minByOrNull { networkToInt(it) }
+            if (bestWithDns == null) {
+                curBestNetwork = null
+                curDnsList = emptyList()
+            } else {
+                val dnsList = bestWithDns.value.dnsList.map { it.asSocketAddressText(53) }
+                if (dnsList.isNotEmpty() && (curBestNetwork != bestWithDns.key || curDnsList != dnsList)) {
+                    Log.i("notifyDnsChange net=$curBestNetwork->${bestWithDns.key} $curDnsList -> $dnsList")
+                    curBestNetwork = bestWithDns.key
+                    curDnsList = dnsList
+                    nextDns = dnsList
+                }
+            }
+            val bestNet = networkInfos.asSequence().minByOrNull { networkToInt(it) }?.key
+            if (bestNet != null && bestNet != lastEmittedNetwork) {
+                lastEmittedNetwork = bestNet
+                networks.trySend(bestNet)
+            }
         }
+        nextDns?.let { Clash.notifyDnsChanged(it) }
     }
 
     override suspend fun run() {

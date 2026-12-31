@@ -373,4 +373,21 @@
     <string name="shortcut_start_long">Start Clash service</string>
     <string name="shortcut_stop_short">Stop Clash</string>
     <string name="shortcut_stop_long">Stop Clash service</string>
+
+    <string name="connections">Connections</string>
+    <string name="rules">Rules</string>
+    <string name="close_all_connections">Close All Connections</string>
+    <string name="close_all_connections_confirm">Close all active connections?</string>
+    <string name="connection_detail">Connection Details</string>
+    <string name="connection_host">Host</string>
+    <string name="connection_source">Source</string>
+    <string name="connection_type">Type</string>
+    <string name="connection_chain">Chain</string>
+    <string name="connection_process">Process</string>
+    <string name="connection_traffic">Traffic</string>
+    <string name="copy">Copy</string>
+    <string name="format_connection_used">Used ↓ %1$s  ↑ %2$s</string>
+    <string name="format_connections_summary">%1$d active · ↓ %2$s ↑ %3$s · Total ↓ %4$s ↑ %5$s</string>
+    <string name="format_rules_count">%d rules</string>
+    <string name="format_rules_filtered">%1$d / %2$d rules</string>
 </resources>

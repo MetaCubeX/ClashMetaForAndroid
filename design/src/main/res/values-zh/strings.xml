@@ -282,4 +282,21 @@
     <string name="shortcut_start_long">启动 Clash 服务</string>
     <string name="shortcut_stop_short">停止 Clash</string>
     <string name="shortcut_stop_long">停止 Clash 服务</string>
+
+    <string name="connections">活跃连接</string>
+    <string name="rules">分流规则</string>
+    <string name="close_all_connections">断开全部连接</string>
+    <string name="close_all_connections_confirm">确定断开全部活跃连接吗？</string>
+    <string name="connection_detail">连接详情</string>
+    <string name="connection_host">目标主机</string>
+    <string name="connection_source">来源地址</string>
+    <string name="connection_type">协议类型</string>
+    <string name="connection_chain">代理链路</string>
+    <string name="connection_process">进程</string>
+    <string name="connection_traffic">累计流量</string>
+    <string name="copy">复制</string>
+    <string name="format_connection_used">已用 ↓ %1$s  ↑ %2$s</string>
+    <string name="format_connections_summary">%1$d 条活跃 · ↓ %2$s ↑ %3$s · 累计 ↓ %4$s ↑ %5$s</string>
+    <string name="format_rules_count">共 %d 条规则</string>
+    <string name="format_rules_filtered">匹配 %1$d / %2$d 条规则</string>
 </resources>

@@ -42,6 +42,18 @@ class ClashManager(private val context: Context) : IClashManager,
         return ProviderList(Clash.queryProviders())
     }
 
+    override fun queryConnections(): ConnectionsSnapshot {
+        return Clash.queryConnections()
+    }
+
+    override fun closeConnection(id: String) {
+        Clash.closeConnection(id)
+    }
+
+    override fun queryRules(): RuleList {
+        return RuleList(Clash.queryRules())
+    }
+
     override fun queryOverride(slot: Clash.OverrideSlot): ConfigurationOverride {
         return Clash.queryOverride(slot)
     }

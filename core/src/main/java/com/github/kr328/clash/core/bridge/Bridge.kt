@@ -37,6 +37,9 @@ object Bridge {
 
     external fun nativeLoad(completable: CompletableDeferred<Unit>, path: String)
     external fun nativeQueryProviders(): String
+    external fun nativeQueryConnections(): String
+    external fun nativeCloseConnection(id: String)
+    external fun nativeQueryRules(): String
     external fun nativeUpdateProvider(
         completable: CompletableDeferred<Unit>,
         type: String,
