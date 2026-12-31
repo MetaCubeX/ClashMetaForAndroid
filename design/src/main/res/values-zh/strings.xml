@@ -317,6 +317,9 @@
     <string name="copy_target">复制目标</string>
     <string name="copy_all">复制全部</string>
     <string name="copied">已复制</string>
-    <string name="format_rules_count">共 %d 条规则</string>
-    <string name="format_rules_filtered">匹配 %1$d / %2$d 条规则</string>
+    <string name="search_rules_hint">搜索规则类型、内容或策略组</string>
+    <string name="no_rules_found">暂无规则</string>
+    <string name="format_rule_stats">命中：%1$d · 未命中：%2$d</string>
+    <string name="rule_disabled">已禁用</string>
+    <string name="rule_enabled">已启用</string>
 </resources>

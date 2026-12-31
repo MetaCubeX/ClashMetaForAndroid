@@ -229,11 +229,15 @@ object Clash {
         Bridge.nativeCloseConnection(id)
     }
 
-    fun queryRules(): List<Rule> {
+    fun queryRules(): List<RuleInfo> {
         return ConfigurationOverrideJson.decodeFromString(
-            ListSerializer(Rule.serializer()),
+            ListSerializer(RuleInfo.serializer()),
             Bridge.nativeQueryRules()
         )
+    }
+
+    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
+        return Bridge.nativeSetRuleDisabled(index, disabled)
     }
 
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {

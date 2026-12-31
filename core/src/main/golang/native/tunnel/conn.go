@@ -35,9 +35,14 @@ type ConnectionSnapshot struct {
 }
 
 type RuleInfo struct {
-	Type    string `json:"type"`
-	Payload string `json:"payload"`
-	Proxy   string `json:"proxy"`
+	Index     int    `json:"index"`
+	Type      string `json:"type"`
+	Payload   string `json:"payload"`
+	Proxy     string `json:"proxy"`
+	Size      int    `json:"size"`
+	Disabled  bool   `json:"disabled"`
+	HitCount  uint64 `json:"hitCount"`
+	MissCount uint64 `json:"missCount"`
 }
 
 func QueryConnections() *ConnectionSnapshot {
@@ -99,14 +104,45 @@ func CloseConnection(id string) {
 }
 
 func QueryRules() []*RuleInfo {
-	rules := tunnel.Rules()
-	result := make([]*RuleInfo, 0, len(rules))
-	for _, r := range rules {
-		if r != nil {
-			result = append(result, &RuleInfo{Type: r.RuleType().String(), Payload: r.Payload(), Proxy: r.Adapter()})
+	rawRules := tunnel.Rules()
+	result := make([]*RuleInfo, 0, len(rawRules))
+	for index, rule := range rawRules {
+		if rule == nil {
+			continue
 		}
+		item := &RuleInfo{
+			Index:   index,
+			Type:    rule.RuleType().String(),
+			Payload: rule.Payload(),
+			Proxy:   rule.Adapter(),
+			Size:    -1,
+		}
+		if ruleWrapper, ok := rule.(C.RuleWrapper); ok {
+			item.Disabled = ruleWrapper.IsDisabled()
+			item.HitCount = ruleWrapper.HitCount()
+			item.MissCount = ruleWrapper.MissCount()
+			rule = ruleWrapper.Unwrap()
+		}
+		if rule.RuleType() == C.GEOIP || rule.RuleType() == C.GEOSITE {
+			if rg, ok := rule.(C.RuleGroup); ok {
+				item.Size = rg.GetRecodeSize()
+			}
+		}
+		result = append(result, item)
 	}
 	return result
+}
+
+func SetRuleDisabled(index int, disabled bool) bool {
+	rules := tunnel.Rules()
+	if index < 0 || index >= len(rules) {
+		return false
+	}
+	if ruleWrapper, ok := rules[index].(C.RuleWrapper); ok {
+		ruleWrapper.SetDisabled(disabled)
+		return true
+	}
+	return false
 }
 
 func CloseAllConnections() {

@@ -40,6 +40,7 @@ object Bridge {
     external fun nativeQueryConnections(): String
     external fun nativeCloseConnection(id: String)
     external fun nativeQueryRules(): String
+    external fun nativeSetRuleDisabled(index: Int, disabled: Boolean): Boolean
     external fun nativeUpdateProvider(
         completable: CompletableDeferred<Unit>,
         type: String,

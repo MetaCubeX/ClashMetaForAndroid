@@ -408,6 +408,9 @@
     <string name="copy_target">Copy Target</string>
     <string name="copy_all">Copy All</string>
     <string name="copied">Copied</string>
-    <string name="format_rules_count">%d rules</string>
-    <string name="format_rules_filtered">%1$d / %2$d rules</string>
+    <string name="search_rules_hint">Filter rule type, payload, or proxy</string>
+    <string name="no_rules_found">No rules</string>
+    <string name="format_rule_stats">Hits: %1$d · Misses: %2$d</string>
+    <string name="rule_disabled">Disabled</string>
+    <string name="rule_enabled">Enabled</string>
 </resources>
