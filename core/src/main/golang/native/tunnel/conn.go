@@ -88,7 +88,7 @@ func QueryConnections() *ConnectionSnapshot {
 	return &ConnectionSnapshot{
 		DownloadTotal: snap.DownloadTotal,
 		UploadTotal:   snap.UploadTotal,
-		Memory:        int64(snap.Memory),
+		Memory:        int64(statistic.DefaultManager.Memory()),
 		Connections:   conns,
 	}
 }
