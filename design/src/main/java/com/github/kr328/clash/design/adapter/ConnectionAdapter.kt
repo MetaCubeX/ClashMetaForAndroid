@@ -151,6 +151,15 @@ class ConnectionAdapter(
         }
     }
 
+    fun clear() {
+        val oldSize = items.size
+        items = emptyList()
+        stableIds.clear()
+        if (oldSize > 0 && hasObservers()) {
+            notifyItemRangeRemoved(0, oldSize)
+        }
+    }
+
     override fun getItemId(position: Int): Long {
         val id = items[position].item.id
         var mapped = stableIds[id]

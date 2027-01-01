@@ -202,6 +202,10 @@ class ConnectionsDesign(context: Context) : Design<ConnectionsDesign.Request>(co
                 activeDetailSheet = null
                 activeConfirmDialog?.dismiss()
                 activeConfirmDialog = null
+                allRows = emptyList()
+                prevConnStats = emptyMap()
+                binding.recyclerView.adapter = null
+                adapter.clear()
             }
         }
     }
