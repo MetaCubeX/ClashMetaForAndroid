@@ -1,5 +1,6 @@
 package com.github.kr328.clash.core
 
+import android.net.Uri
 import com.github.kr328.clash.core.bridge.*
 import com.github.kr328.clash.core.model.*
 import com.github.kr328.clash.core.util.parseInetSocketAddress
@@ -316,10 +317,49 @@ object Clash {
         return totalSeconds * 1000L + millis
     }
 
+    @Serializable
+    private data class RawMemoryResponse(
+        val inuse: Long = 0L,
+    )
+
+    @Serializable
+    private data class RawRuleExtra(
+        val disabled: Boolean = false,
+        val hitCount: Long = 0L,
+        val missCount: Long = 0L,
+    )
+
+    @Serializable
+    private data class RawRuleItem(
+        val index: Int = 0,
+        val type: String = "",
+        val payload: String = "",
+        val proxy: String = "",
+        val size: Int = -1,
+        val extra: RawRuleExtra? = null,
+    )
+
+    @Serializable
+    private data class RawRulesResponse(
+        val rules: List<RawRuleItem?>? = null,
+    )
+
+    fun callLocalApi(method: String, path: String, body: String? = null): String? {
+        return Bridge.nativeCallLocalApi(method, path, body)
+    }
+
     fun queryConnections(): ConnectionSnapshot {
+        val memInuse = callLocalApi("GET", "/memory")
+            ?.let {
+                runCatching {
+                    ConfigurationOverrideJson.decodeFromString(RawMemoryResponse.serializer(), it).inuse
+                }.getOrDefault(0L)
+            }
+            ?: 0L
+        val payload = callLocalApi("GET", "/connections") ?: return ConnectionSnapshot(memory = memInuse)
         val raw = ConfigurationOverrideJson.decodeFromString(
             RawConnectionSnapshot.serializer(),
-            Bridge.nativeQueryConnections()
+            payload
         )
         val items = raw.connections.orEmpty().mapNotNull { info ->
             if (info == null) return@mapNotNull null
@@ -346,20 +386,41 @@ object Clash {
         return ConnectionSnapshot(
             downloadTotal = raw.downloadTotal,
             uploadTotal = raw.uploadTotal,
-            memory = raw.memory,
+            memory = if (raw.memory > 0L) raw.memory else memInuse,
             connections = items,
         )
     }
 
     fun closeConnection(id: String = "") {
-        Bridge.nativeCloseConnection(id)
+        val path = if (id.isEmpty()) "/connections" else "/connections/${Uri.encode(id)}"
+        callLocalApi("DELETE", path)
     }
 
     fun queryRules(): List<RuleInfo> {
-        return ConfigurationOverrideJson.decodeFromString(
-            ListSerializer(RuleInfo.serializer()),
-            Bridge.nativeQueryRules()
+        val payload = callLocalApi("GET", "/rules") ?: return emptyList()
+        val raw = ConfigurationOverrideJson.decodeFromString(
+            RawRulesResponse.serializer(),
+            payload
         )
+        return raw.rules.orEmpty().mapIndexedNotNull { fallbackIndex, item ->
+            if (item == null) return@mapIndexedNotNull null
+            val extra = item.extra
+            RuleInfo(
+                index = if (item.index >= 0) item.index else fallbackIndex,
+                type = item.type,
+                payload = item.payload,
+                proxy = item.proxy,
+                size = item.size,
+                disabled = extra?.disabled ?: false,
+                hitCount = extra?.hitCount ?: 0L,
+                missCount = extra?.missCount ?: 0L,
+            )
+        }
+    }
+
+    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
+        if (index < 0) return false
+        return callLocalApi("PATCH", "/rules/disable", "{\"$index\":$disabled}") != null
     }
 
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {

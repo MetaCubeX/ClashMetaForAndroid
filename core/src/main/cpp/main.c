@@ -225,29 +225,24 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeLoad(JNIEnv *env, jobject t
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryConnections(JNIEnv *env, jobject thiz) {
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeCallLocalApi(JNIEnv *env, jobject thiz,
+                                                                  jstring method,
+                                                                  jstring path,
+                                                                  jstring body) {
     TRACE_METHOD();
 
-    scoped_string response = queryConnections();
+    if (method == NULL || path == NULL) {
+        return NULL;
+    }
 
-    return new_string(response);
-}
+    scoped_string _method = get_string(method);
+    scoped_string _path = get_string(path);
+    scoped_string _body = body != NULL ? get_string(body) : NULL;
 
-JNIEXPORT void JNICALL
-Java_com_github_kr328_clash_core_bridge_Bridge_nativeCloseConnection(JNIEnv *env, jobject thiz,
-                                                                     jstring id) {
-    TRACE_METHOD();
-
-    scoped_string _id = get_string(id);
-
-    closeConnection(_id);
-}
-
-JNIEXPORT jstring JNICALL
-Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryRules(JNIEnv *env, jobject thiz) {
-    TRACE_METHOD();
-
-    scoped_string response = queryRules();
+    scoped_string response = callLocalApi(_method, _path, _body);
+    if (response == NULL) {
+        return NULL;
+    }
 
     return new_string(response);
 }

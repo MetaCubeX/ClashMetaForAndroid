@@ -54,6 +54,10 @@ class ClashManager(private val context: Context) : IClashManager,
         return RuleList(Clash.queryRules())
     }
 
+    override fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
+        return Clash.setRuleDisabled(index, disabled)
+    }
+
     override fun queryOverride(slot: Clash.OverrideSlot): ConfigurationOverride {
         return Clash.queryOverride(slot)
     }

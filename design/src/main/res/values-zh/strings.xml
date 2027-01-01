@@ -319,6 +319,9 @@
     <string name="copied">已复制</string>
     <string name="search_rules_hint">搜索规则类型、内容或策略组</string>
     <string name="no_rules_found">暂无规则</string>
+    <string name="format_rule_stats">命中：%1$d · 未命中：%2$d</string>
+    <string name="rule_disabled">已禁用</string>
+    <string name="rule_enabled">已启用</string>
     <string name="notification_full_units">通知栏使用完整单位</string>
     <string name="notification_full_units_summary">通知栏顶部显示 KB/MB/GB，关闭则显示紧凑的 K/M/G 以防长配置名截断</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.github.kr328.clash
 
 import com.github.kr328.clash.design.RulesDesign
+import com.github.kr328.clash.design.R
+import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.util.withClash
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
@@ -40,6 +42,28 @@ class RulesActivity : BaseActivity<RulesDesign>() {
                 design.requests.onReceive { req ->
                     when (req) {
                         RulesDesign.Request.Refresh -> reloadRules()
+                        is RulesDesign.Request.SetDisabled -> {
+                            if (!clashRunning) {
+                                design.rebindRules()
+                                return@onReceive
+                            }
+                            val ok = try {
+                                withClash { setRuleDisabled(req.index, req.disabled) }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (ok) {
+                                design.showToast(
+                                    if (req.disabled) R.string.rule_disabled else R.string.rule_enabled,
+                                    ToastDuration.Short
+                                )
+                                reloadRules()
+                            } else {
+                                design.rebindRules()
+                            }
+                        }
                     }
                 }
             }
