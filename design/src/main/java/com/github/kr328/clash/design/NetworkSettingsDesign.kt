@@ -133,6 +133,8 @@ class NetworkSettingsDesign(
                 title = R.string.access_control_packages,
                 summary = R.string.access_control_packages_summary,
             ) {
+                vpnDependencies.add(this)
+
                 clicked {
                     requests.trySend(Request.StartAccessControlList)
                 }
@@ -153,7 +155,7 @@ class NetworkSettingsDesign(
 
         if (running) {
             launch {
-                showToast(R.string.options_unavailable, ToastDuration.Indefinite)
+                showToast(R.string.options_unavailable, ToastDuration.Long)
             }
         }
     }
