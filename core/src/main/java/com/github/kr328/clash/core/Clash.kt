@@ -6,10 +6,13 @@ import com.github.kr328.clash.core.util.parseInetSocketAddress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.InetSocketAddress
@@ -218,10 +221,133 @@ object Clash {
         )
     }
 
+    @Serializable
+    private data class RawConnectionMetadata(
+        val network: String = "",
+        val type: String = "",
+        val host: String = "",
+        val destinationIP: String = "",
+        val destinationPort: JsonPrimitive? = null,
+        val sourceIP: String = "",
+        val sourcePort: JsonPrimitive? = null,
+        val process: String = "",
+    )
+
+    @Serializable
+    private data class RawConnectionTracker(
+        val id: String = "",
+        val metadata: RawConnectionMetadata? = null,
+        val upload: Long = 0L,
+        val download: Long = 0L,
+        val start: String = "",
+        val chains: List<String>? = null,
+        val rule: String = "",
+        val rulePayload: String = "",
+    )
+
+    @Serializable
+    private data class RawConnectionSnapshot(
+        val downloadTotal: Long = 0L,
+        val uploadTotal: Long = 0L,
+        val memory: Long = 0L,
+        val connections: List<RawConnectionTracker?>? = null,
+    )
+
+    private fun parseRfc3339ToEpochMillis(value: String): Long {
+        if (value.length < 20) return 0L
+        if (value[4] != '-' || value[7] != '-' || (value[10] != 'T' && value[10] != 't') ||
+            value[13] != ':' || value[16] != ':'
+        ) return 0L
+
+        val year = value.substring(0, 4).toIntOrNull() ?: return 0L
+        val month = value.substring(5, 7).toIntOrNull() ?: return 0L
+        val day = value.substring(8, 10).toIntOrNull() ?: return 0L
+        val hour = value.substring(11, 13).toIntOrNull() ?: return 0L
+        val minute = value.substring(14, 16).toIntOrNull() ?: return 0L
+        val second = value.substring(17, 19).toIntOrNull() ?: return 0L
+        if (month !in 1..12 || day !in 1..31 || hour !in 0..23 || minute !in 0..59 || second !in 0..60) {
+            return 0L
+        }
+
+        var idx = 19
+        var millis = 0L
+        if (idx < value.length && value[idx] == '.') {
+            idx++
+            var frac = 0
+            var digits = 0
+            while (idx < value.length && value[idx] in '0'..'9') {
+                if (digits < 3) {
+                    frac = frac * 10 + (value[idx] - '0')
+                    digits++
+                }
+                idx++
+            }
+            while (digits < 3) {
+                frac *= 10
+                digits++
+            }
+            millis = frac.toLong()
+        }
+
+        var offsetSeconds = 0L
+        if (idx < value.length) {
+            when (val tz = value[idx]) {
+                'Z', 'z' -> idx++
+                '+', '-' -> {
+                    if (idx + 6 > value.length || value[idx + 3] != ':') return 0L
+                    val tzH = value.substring(idx + 1, idx + 3).toIntOrNull() ?: return 0L
+                    val tzM = value.substring(idx + 4, idx + 6).toIntOrNull() ?: return 0L
+                    val sign = if (tz == '+') 1L else -1L
+                    offsetSeconds = sign * (tzH * 3600L + tzM * 60L)
+                }
+                else -> return 0L
+            }
+        }
+
+        val y = if (month <= 2) year - 1L else year.toLong()
+        val era = if (y >= 0) y / 400L else (y - 399L) / 400L
+        val yoe = y - era * 400L
+        val m = month.toLong()
+        val doy = (153L * (m + if (m > 2) -3L else 9L) + 2L) / 5L + day - 1L
+        val doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
+        val daysSinceEpoch = era * 146097L + doe - 719468L
+
+        val totalSeconds = daysSinceEpoch * 86400L + hour * 3600L + minute * 60L + second - offsetSeconds
+        return totalSeconds * 1000L + millis
+    }
+
     fun queryConnections(): ConnectionSnapshot {
-        return ConfigurationOverrideJson.decodeFromString(
-            ConnectionSnapshot.serializer(),
+        val raw = ConfigurationOverrideJson.decodeFromString(
+            RawConnectionSnapshot.serializer(),
             Bridge.nativeQueryConnections()
+        )
+        val items = raw.connections.orEmpty().mapNotNull { info ->
+            if (info == null) return@mapNotNull null
+            val meta = info.metadata
+            ConnectionItem(
+                id = info.id,
+                network = meta?.network.orEmpty(),
+                type = meta?.type.orEmpty(),
+                host = meta?.host.orEmpty(),
+                destinationIP = meta?.destinationIP.orEmpty(),
+                destinationPort = meta?.destinationPort?.contentOrNull?.toIntOrNull() ?: 0,
+                sourceIP = meta?.sourceIP.orEmpty(),
+                sourcePort = meta?.sourcePort?.contentOrNull?.toIntOrNull() ?: 0,
+                process = meta?.process.orEmpty(),
+                rule = info.rule,
+                rulePayload = info.rulePayload,
+                chains = info.chains.orEmpty(),
+                upload = info.upload,
+                download = info.download,
+                start = parseRfc3339ToEpochMillis(info.start),
+            )
+        }.sortedWith(compareByDescending<ConnectionItem> { it.start }.thenBy { it.id })
+
+        return ConnectionSnapshot(
+            downloadTotal = raw.downloadTotal,
+            uploadTotal = raw.uploadTotal,
+            memory = raw.memory,
+            connections = items,
         )
     }
 
@@ -234,10 +360,6 @@ object Clash {
             ListSerializer(RuleInfo.serializer()),
             Bridge.nativeQueryRules()
         )
-    }
-
-    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
-        return Bridge.nativeSetRuleDisabled(index, disabled)
     }
 
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {

@@ -12,20 +12,12 @@ data class RuleInfo(
     val type: String = "",
     val payload: String = "",
     val proxy: String = "",
-    val size: Int = -1,
-    val disabled: Boolean = false,
-    val hitCount: Long = 0L,
-    val missCount: Long = 0L,
 ) : Parcelable {
     override fun writeToParcel(parcel: Parcel, flags: Int) {
         parcel.writeInt(index)
         parcel.writeString(type)
         parcel.writeString(payload)
         parcel.writeString(proxy)
-        parcel.writeInt(size)
-        parcel.writeByte(if (disabled) 1 else 0)
-        parcel.writeLong(hitCount)
-        parcel.writeLong(missCount)
     }
 
     override fun describeContents(): Int = 0
@@ -36,10 +28,6 @@ data class RuleInfo(
             type = parcel.readString().orEmpty(),
             payload = parcel.readString().orEmpty(),
             proxy = parcel.readString().orEmpty(),
-            size = parcel.readInt(),
-            disabled = parcel.readByte() != 0.toByte(),
-            hitCount = parcel.readLong(),
-            missCount = parcel.readLong(),
         )
 
         override fun newArray(size: Int): Array<RuleInfo?> = arrayOfNulls(size)

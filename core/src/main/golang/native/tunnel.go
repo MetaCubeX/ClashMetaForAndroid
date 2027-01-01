@@ -111,14 +111,6 @@ func queryRules() *C.char {
 	return marshalJson(tunnel.QueryRules())
 }
 
-//export setRuleDisabled
-func setRuleDisabled(index C.int, disabled C.int) C.int {
-	if tunnel.SetRuleDisabled(int(index), disabled != 0) {
-		return 1
-	}
-	return 0
-}
-
 //export updateProvider
 func updateProvider(completable unsafe.Pointer, pType C.c_string, name C.c_string) {
 	go func(pType, name string) {

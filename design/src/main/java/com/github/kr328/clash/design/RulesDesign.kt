@@ -20,7 +20,6 @@ import kotlinx.coroutines.withContext
 class RulesDesign(context: Context) : Design<RulesDesign.Request>(context) {
     sealed class Request {
         object Refresh : Request()
-        data class SetDisabled(val index: Int, val disabled: Boolean) : Request()
     }
 
     private val binding = DesignRulesBinding
@@ -34,9 +33,7 @@ class RulesDesign(context: Context) : Design<RulesDesign.Request>(context) {
     private var filterGeneration: Long = 0L
     private var filterJob: Job? = null
 
-    private val adapter = RuleAdapter(context) { item, disabled ->
-        requests.trySend(Request.SetDisabled(item.index, disabled))
-    }
+    private val adapter = RuleAdapter(context)
 
     init {
         binding.self = this
@@ -59,8 +56,13 @@ class RulesDesign(context: Context) : Design<RulesDesign.Request>(context) {
         }
 
         coroutineContext[Job]?.invokeOnCompletion {
-            filterJob?.cancel()
-            filterJob = null
+            binding.root.post {
+                filterJob?.cancel()
+                filterJob = null
+                allRules = emptyList()
+                binding.recyclerView.adapter = null
+                adapter.clear()
+            }
         }
     }
 
@@ -92,12 +94,6 @@ class RulesDesign(context: Context) : Design<RulesDesign.Request>(context) {
             } else {
                 applyFilter()
             }
-        }
-    }
-
-    suspend fun rebindRules() {
-        withContext(Dispatchers.Main.immediate) {
-            adapter.notifyStateRebind()
         }
     }
 

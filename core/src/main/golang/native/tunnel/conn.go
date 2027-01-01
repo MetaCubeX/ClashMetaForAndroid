@@ -1,7 +1,6 @@
 package tunnel
 
 import (
-	"sort"
 	"sync"
 
 	C "github.com/metacubex/mihomo/constant"
@@ -9,88 +8,16 @@ import (
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
-type ConnectionInfo struct {
-	ID              string   `json:"id"`
-	Network         string   `json:"network"`
-	Type            string   `json:"type"`
-	Host            string   `json:"host"`
-	DestinationIP   string   `json:"destinationIP"`
-	DestinationPort int      `json:"destinationPort"`
-	SourceIP        string   `json:"sourceIP"`
-	SourcePort      int      `json:"sourcePort"`
-	Process         string   `json:"process"`
-	Rule            string   `json:"rule"`
-	RulePayload     string   `json:"rulePayload"`
-	Chains          []string `json:"chains"`
-	Upload          int64    `json:"upload"`
-	Download        int64    `json:"download"`
-	Start           int64    `json:"start"`
-}
-
-type ConnectionSnapshot struct {
-	DownloadTotal int64             `json:"downloadTotal"`
-	UploadTotal   int64             `json:"uploadTotal"`
-	Memory        int64             `json:"memory"`
-	Connections   []*ConnectionInfo `json:"connections"`
-}
-
 type RuleInfo struct {
-	Index     int    `json:"index"`
-	Type      string `json:"type"`
-	Payload   string `json:"payload"`
-	Proxy     string `json:"proxy"`
-	Size      int    `json:"size"`
-	Disabled  bool   `json:"disabled"`
-	HitCount  uint64 `json:"hitCount"`
-	MissCount uint64 `json:"missCount"`
+	Index   int    `json:"index"`
+	Type    string `json:"type"`
+	Payload string `json:"payload"`
+	Proxy   string `json:"proxy"`
 }
 
-func QueryConnections() *ConnectionSnapshot {
-	snap := statistic.DefaultManager.Snapshot()
-	conns := make([]*ConnectionInfo, 0, len(snap.Connections))
-	for _, info := range snap.Connections {
-		if info == nil {
-			continue
-		}
-		chains := make([]string, len(info.Chain))
-		copy(chains, info.Chain)
-		item := &ConnectionInfo{
-			ID:          info.UUID.String(),
-			Chains:      chains,
-			Rule:        info.Rule,
-			RulePayload: info.RulePayload,
-			Upload:      info.UploadTotal.Load(),
-			Download:    info.DownloadTotal.Load(),
-			Start:       info.Start.UnixMilli(),
-		}
-		if m := info.Metadata; m != nil {
-			item.Network = m.NetWork.String()
-			item.Type = m.Type.String()
-			item.Host = m.Host
-			if m.DstIP.IsValid() {
-				item.DestinationIP = m.DstIP.String()
-			}
-			item.DestinationPort = int(m.DstPort)
-			if m.SrcIP.IsValid() {
-				item.SourceIP = m.SrcIP.String()
-			}
-			item.SourcePort = int(m.SrcPort)
-			item.Process = m.Process
-		}
-		conns = append(conns, item)
-	}
-	sort.Slice(conns, func(i, j int) bool {
-		if conns[i].Start != conns[j].Start {
-			return conns[i].Start > conns[j].Start
-		}
-		return conns[i].ID < conns[j].ID
-	})
-	return &ConnectionSnapshot{
-		DownloadTotal: snap.DownloadTotal,
-		UploadTotal:   snap.UploadTotal,
-		Memory:        int64(statistic.DefaultManager.Memory()),
-		Connections:   conns,
-	}
+func QueryConnections() *statistic.Snapshot {
+	statistic.DefaultManager.Memory()
+	return statistic.DefaultManager.Snapshot()
 }
 
 func CloseConnection(id string) {
@@ -110,39 +37,14 @@ func QueryRules() []*RuleInfo {
 		if rule == nil {
 			continue
 		}
-		item := &RuleInfo{
+		result = append(result, &RuleInfo{
 			Index:   index,
 			Type:    rule.RuleType().String(),
 			Payload: rule.Payload(),
 			Proxy:   rule.Adapter(),
-			Size:    -1,
-		}
-		if ruleWrapper, ok := rule.(C.RuleWrapper); ok {
-			item.Disabled = ruleWrapper.IsDisabled()
-			item.HitCount = ruleWrapper.HitCount()
-			item.MissCount = ruleWrapper.MissCount()
-			rule = ruleWrapper.Unwrap()
-		}
-		if rule.RuleType() == C.GEOIP || rule.RuleType() == C.GEOSITE {
-			if rg, ok := rule.(C.RuleGroup); ok {
-				item.Size = rg.GetRecodeSize()
-			}
-		}
-		result = append(result, item)
+		})
 	}
 	return result
-}
-
-func SetRuleDisabled(index int, disabled bool) bool {
-	rules := tunnel.Rules()
-	if index < 0 || index >= len(rules) {
-		return false
-	}
-	if ruleWrapper, ok := rules[index].(C.RuleWrapper); ok {
-		ruleWrapper.SetDisabled(disabled)
-		return true
-	}
-	return false
 }
 
 func CloseAllConnections() {

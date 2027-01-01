@@ -4,11 +4,11 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.os.Build
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
@@ -21,15 +21,21 @@ import kotlin.math.roundToLong
 
 /**
  * Continuous 120Hz scrolling dual-series live traffic sparkline (zero allocations in [onDraw]).
- * Keeps [BUFFER_SIZE] (= [CAPACITY] + 1) pre-filled slots so every 500ms tick scrolls the
- * entire Sapphire-Blue (download) and Indigo-Violet (upload) Bezier waveform smoothly leftward
- * at constant velocity without stepping, snapping, or pausing.
+ *
+ * On Android 9+ (API 28+, Skia HWUI), renders the smooth cubic Bezier curve and vertical gradient
+ * fill using pre-allocated GPU vertex strips (`drawVertices`) and line segments (`drawLines`)
+ * instead of mutating `Path` objects every 500ms. This avoids Skia's software path-mask texture
+ * cache growing by tens of megabytes during live monitoring while keeping identical visuals.
+ * On Android 5.0–8.1 (API 21–27), falls back to the classic `Path` + `LinearGradient` pipeline
+ * for full compatibility with legacy HWUI.
  */
 class TrafficSparklineView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
+
+    private val useGpuPrimitives = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
     private val density = context.resources.displayMetrics.density
     private val scaleTextSizePx = TypedValue.applyDimension(
@@ -45,6 +51,11 @@ class TrafficSparklineView @JvmOverloads constructor(
     val downloadColor: Int = if (isDarkSurface) 0xFF60A5FA.toInt() else 0xFF2563EB.toInt()
     val uploadColor: Int = if (isDarkSurface) 0xFFA78BFA.toInt() else 0xFF6366F1.toInt()
 
+    private val downFillTopAlpha: Int = if (isDarkSurface) 78 else 62
+    private val upFillTopAlpha: Int = if (isDarkSurface) 54 else 42
+    private val downFillRgb: Int = downloadColor and 0x00FFFFFF
+    private val upFillRgb: Int = uploadColor and 0x00FFFFFF
+
     private val downSamples = FloatArray(BUFFER_SIZE)
     private val upSamples = FloatArray(BUFFER_SIZE)
     private var head: Int = 0
@@ -53,17 +64,28 @@ class TrafficSparklineView @JvmOverloads constructor(
     private val downYs = FloatArray(BUFFER_SIZE)
     private val upYs = FloatArray(BUFFER_SIZE)
 
-    private val midGridPath = Path()
-    private val downLinePath = Path()
-    private val downFillPath = Path()
-    private val upLinePath = Path()
-    private val upFillPath = Path()
+    // Pre-allocated static dashed mid-guide segments (avoids DashPathEffect mask texture on all APIs).
+    private var midGridLines = FloatArray(0)
+    private var midGridLineCount: Int = 0
+
+    // API 28+ zero-texture GPU primitive buffers (allocated only on API 28+).
+    private val downFillVerts: FloatArray? = if (useGpuPrimitives) FloatArray(CURVE_POINTS * 4) else null
+    private val downFillColors: IntArray? = if (useGpuPrimitives) IntArray(CURVE_POINTS * 2) else null
+    private val upFillVerts: FloatArray? = if (useGpuPrimitives) FloatArray(CURVE_POINTS * 4) else null
+    private val upFillColors: IntArray? = if (useGpuPrimitives) IntArray(CURVE_POINTS * 2) else null
+    private val downLinePts: FloatArray? = if (useGpuPrimitives) FloatArray((CURVE_POINTS - 1) * 4) else null
+    private val upLinePts: FloatArray? = if (useGpuPrimitives) FloatArray((CURVE_POINTS - 1) * 4) else null
+
+    // Legacy API 21-27 Path fallback (allocated only on API < 28).
+    private val downLinePath: Path? = if (useGpuPrimitives) null else Path()
+    private val downFillPath: Path? = if (useGpuPrimitives) null else Path()
+    private val upLinePath: Path? = if (useGpuPrimitives) null else Path()
+    private val upFillPath: Path? = if (useGpuPrimitives) null else Path()
 
     private val dashedGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = (density * 0.75f).coerceAtLeast(1f)
         color = ColorUtils.setAlphaComponent(colorOnSurface, if (isDarkSurface) 34 else 24)
-        pathEffect = DashPathEffect(floatArrayOf(density * 3f, density * 3f), 0f)
     }
 
     private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -95,11 +117,16 @@ class TrafficSparklineView @JvmOverloads constructor(
         color = uploadColor
     }
 
-    private val downFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val vertexFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.WHITE
+    }
+
+    private val downFillPaint: Paint? = if (useGpuPrimitives) null else Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
 
-    private val upFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val upFillPaint: Paint? = if (useGpuPrimitives) null else Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
 
@@ -261,7 +288,7 @@ class TrafficSparklineView @JvmOverloads constructor(
         cachedRightX = rightX
         cachedTopY = topY
         cachedBottomY = bottomY
-        cachedPlotH = bottomY - topY
+        cachedPlotH = (bottomY - topY).coerceAtLeast(1f)
         cachedStepX = (rightX - leftX) / (CAPACITY - 1).toFloat()
 
         // Precompute static un-shifted X slots spanning [leftX .. rightX + stepX] once per size change.
@@ -269,29 +296,46 @@ class TrafficSparklineView @JvmOverloads constructor(
             xs[i] = leftX + i * cachedStepX
         }
 
-        midGridPath.reset()
-        midGridPath.moveTo(leftX, midY)
-        midGridPath.lineTo(rightX, midY)
+        // Precompute dashed mid-guide segments as plain line pairs (zero PathEffect mask textures).
+        val dashLen = (density * 3f).coerceAtLeast(2f)
+        val period = dashLen * 2f
+        val maxDashes = (((rightX - leftX) / period).toInt() + 2).coerceAtLeast(1)
+        if (midGridLines.size < maxDashes * 4) {
+            midGridLines = FloatArray(maxDashes * 4)
+        }
+        var outIdx = 0
+        var x = leftX
+        while (x < rightX && outIdx + 3 < midGridLines.size) {
+            val endX = (x + dashLen).coerceAtMost(rightX)
+            midGridLines[outIdx++] = x
+            midGridLines[outIdx++] = midY
+            midGridLines[outIdx++] = endX
+            midGridLines[outIdx++] = midY
+            x += period
+        }
+        midGridLineCount = outIdx
 
-        downFillPaint.shader = LinearGradient(
-            0f,
-            topY,
-            0f,
-            bottomY,
-            ColorUtils.setAlphaComponent(downloadColor, if (isDarkSurface) 78 else 62),
-            Color.TRANSPARENT,
-            Shader.TileMode.CLAMP,
-        )
+        if (!useGpuPrimitives) {
+            downFillPaint?.shader = LinearGradient(
+                0f,
+                topY,
+                0f,
+                bottomY,
+                ColorUtils.setAlphaComponent(downloadColor, downFillTopAlpha),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
 
-        upFillPaint.shader = LinearGradient(
-            0f,
-            topY,
-            0f,
-            bottomY,
-            ColorUtils.setAlphaComponent(uploadColor, if (isDarkSurface) 54 else 42),
-            Color.TRANSPARENT,
-            Shader.TileMode.CLAMP,
-        )
+            upFillPaint?.shader = LinearGradient(
+                0f,
+                topY,
+                0f,
+                bottomY,
+                ColorUtils.setAlphaComponent(uploadColor, upFillTopAlpha),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -310,7 +354,9 @@ class TrafficSparklineView @JvmOverloads constructor(
         val bottomY = cachedBottomY
 
         // Delicate dashed mid-guide, crisp baseline, and cached peak scale label outside clip.
-        canvas.drawPath(midGridPath, dashedGridPaint)
+        if (midGridLineCount >= 4) {
+            canvas.drawLines(midGridLines, 0, midGridLineCount, dashedGridPaint)
+        }
         canvas.drawLine(leftX, bottomY, rightX, bottomY, baselinePaint)
         canvas.drawText(cachedPeakLabel, rightX, labelYOffset, scaleLabelPaint)
 
@@ -335,30 +381,61 @@ class TrafficSparklineView @JvmOverloads constructor(
             } else {
                 scale
             }
-            rebuildPaths(buildScale, bottomY, cachedPlotH)
+            rebuildGeometry(buildScale, bottomY, cachedPlotH)
         }
 
         val sy = builtPathScale / scale
         val saveCount = canvas.save()
         canvas.clipRect(leftX, topY - strokeClipPad, rightX, bottomY + strokeClipPad)
-        // Translate static cached Bezier paths horizontally instead of rebuilding 120 unique Skia paths/sec.
         canvas.translate(-scrollFraction * cachedStepX, 0f)
         if (sy != 1f) {
             canvas.scale(1f, sy, 0f, bottomY)
         }
 
-        // Upload series (Indigo-Violet, behind download).
-        canvas.drawPath(upFillPath, upFillPaint)
-        canvas.drawPath(upLinePath, upStrokePaint)
+        if (useGpuPrimitives) {
+            // Pure GPU triangle-strip gradient fills + AA line strokes (zero Skia path-mask textures).
+            canvas.drawVertices(
+                Canvas.VertexMode.TRIANGLE_STRIP,
+                CURVE_POINTS * 4,
+                upFillVerts!!,
+                0,
+                null,
+                0,
+                upFillColors!!,
+                0,
+                null,
+                0,
+                0,
+                vertexFillPaint,
+            )
+            canvas.drawLines(upLinePts!!, 0, LINE_FLOAT_COUNT, upStrokePaint)
 
-        // Download series (Sapphire-Blue, foreground).
-        canvas.drawPath(downFillPath, downFillPaint)
-        canvas.drawPath(downLinePath, downStrokePaint)
+            canvas.drawVertices(
+                Canvas.VertexMode.TRIANGLE_STRIP,
+                CURVE_POINTS * 4,
+                downFillVerts!!,
+                0,
+                null,
+                0,
+                downFillColors!!,
+                0,
+                null,
+                0,
+                0,
+                vertexFillPaint,
+            )
+            canvas.drawLines(downLinePts!!, 0, LINE_FLOAT_COUNT, downStrokePaint)
+        } else {
+            canvas.drawPath(upFillPath!!, upFillPaint!!)
+            canvas.drawPath(upLinePath!!, upStrokePaint)
+            canvas.drawPath(downFillPath!!, downFillPaint!!)
+            canvas.drawPath(downLinePath!!, downStrokePaint)
+        }
 
         canvas.restoreToCount(saveCount)
     }
 
-    private fun rebuildPaths(scale: Float, bottomY: Float, plotH: Float) {
+    private fun rebuildGeometry(scale: Float, bottomY: Float, plotH: Float) {
         builtPathScale = scale
         pathsDirty = false
 
@@ -368,11 +445,88 @@ class TrafficSparklineView @JvmOverloads constructor(
             upYs[i] = bottomY - (upSamples[idx] / scale).coerceIn(0f, 1f) * plotH
         }
 
-        buildSmoothPaths(upLinePath, upFillPath, upYs, bottomY)
-        buildSmoothPaths(downLinePath, downFillPath, downYs, bottomY)
+        if (useGpuPrimitives) {
+            buildSmoothPrimitives(
+                ys = upYs,
+                bottomY = bottomY,
+                plotH = plotH,
+                topAlpha = upFillTopAlpha,
+                rgb = upFillRgb,
+                fillVerts = upFillVerts!!,
+                fillColors = upFillColors!!,
+                linePts = upLinePts!!,
+            )
+            buildSmoothPrimitives(
+                ys = downYs,
+                bottomY = bottomY,
+                plotH = plotH,
+                topAlpha = downFillTopAlpha,
+                rgb = downFillRgb,
+                fillVerts = downFillVerts!!,
+                fillColors = downFillColors!!,
+                linePts = downLinePts!!,
+            )
+        } else {
+            buildLegacyPaths(upLinePath!!, upFillPath!!, upYs, bottomY)
+            buildLegacyPaths(downLinePath!!, downFillPath!!, downYs, bottomY)
+        }
     }
 
-    private fun buildSmoothPaths(
+    private fun buildSmoothPrimitives(
+        ys: FloatArray,
+        bottomY: Float,
+        plotH: Float,
+        topAlpha: Int,
+        rgb: Int,
+        fillVerts: FloatArray,
+        fillColors: IntArray,
+        linePts: FloatArray,
+    ) {
+        var vIdx = 0
+        var cIdx = 0
+        var lIdx = 0
+
+        var prevCurveX = xs[0]
+        var prevCurveY = ys[0]
+
+        val startFrac = ((bottomY - prevCurveY) / plotH).coerceIn(0f, 1f)
+        fillVerts[vIdx++] = prevCurveX
+        fillVerts[vIdx++] = prevCurveY
+        fillColors[cIdx++] = ((topAlpha * startFrac).toInt() shl 24) or rgb
+        fillVerts[vIdx++] = prevCurveX
+        fillVerts[vIdx++] = bottomY
+        fillColors[cIdx++] = rgb // alpha 0 with matching RGB avoids darkening along gradient fade
+
+        for (i in 1 until BUFFER_SIZE) {
+            val x0 = xs[i - 1]
+            val y0 = ys[i - 1]
+            val dx = xs[i] - x0
+            val dy = ys[i] - y0
+
+            for (s in 1..SUBDIVISIONS) {
+                val cx = x0 + dx * BEZIER_TX[s]
+                val cy = y0 + dy * BEZIER_TY[s]
+
+                linePts[lIdx++] = prevCurveX
+                linePts[lIdx++] = prevCurveY
+                linePts[lIdx++] = cx
+                linePts[lIdx++] = cy
+
+                val frac = ((bottomY - cy) / plotH).coerceIn(0f, 1f)
+                fillVerts[vIdx++] = cx
+                fillVerts[vIdx++] = cy
+                fillColors[cIdx++] = ((topAlpha * frac).toInt() shl 24) or rgb
+                fillVerts[vIdx++] = cx
+                fillVerts[vIdx++] = bottomY
+                fillColors[cIdx++] = rgb
+
+                prevCurveX = cx
+                prevCurveY = cy
+            }
+        }
+    }
+
+    private fun buildLegacyPaths(
         linePath: Path,
         fillPath: Path,
         ys: FloatArray,
@@ -409,7 +563,20 @@ class TrafficSparklineView @JvmOverloads constructor(
     companion object {
         private const val CAPACITY = 40
         private const val BUFFER_SIZE = CAPACITY + 1
+        private const val SUBDIVISIONS = 6
+        private const val CURVE_POINTS = CAPACITY * SUBDIVISIONS + 1
+        private const val LINE_FLOAT_COUNT = (CURVE_POINTS - 1) * 4
         private const val POLL_INTERVAL_MS = 500L
         private const val MIN_SCALE = 1024f
+
+        // Exact cubic Bezier weights for control points (x0,y0), (midX,y0), (midX,y1), (x1,y1).
+        private val BEZIER_TX = FloatArray(SUBDIVISIONS + 1) { s ->
+            val t = s.toFloat() / SUBDIVISIONS.toFloat()
+            t * (1.5f - 1.5f * t + t * t)
+        }
+        private val BEZIER_TY = FloatArray(SUBDIVISIONS + 1) { s ->
+            val t = s.toFloat() / SUBDIVISIONS.toFloat()
+            t * t * (3f - 2f * t)
+        }
     }
 }
