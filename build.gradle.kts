@@ -56,7 +56,7 @@ subprojects {
             }
 
             minSdk = 21
-            targetSdk = 35
+            targetSdk = 36
 
             versionName = "2.11.39"
             versionCode = 211039
