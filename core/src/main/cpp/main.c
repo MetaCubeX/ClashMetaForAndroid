@@ -224,6 +224,29 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeLoad(JNIEnv *env, jobject t
     load(_completable, _path);
 }
 
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeCallLocalApi(JNIEnv *env, jobject thiz,
+                                                                  jstring method,
+                                                                  jstring path,
+                                                                  jstring body) {
+    TRACE_METHOD();
+
+    if (method == NULL || path == NULL) {
+        return NULL;
+    }
+
+    scoped_string _method = get_string(method);
+    scoped_string _path = get_string(path);
+    scoped_string _body = body != NULL ? get_string(body) : NULL;
+
+    scoped_string response = callLocalApi(_method, _path, _body);
+    if (response == NULL) {
+        return NULL;
+    }
+
+    return new_string(response);
+}
+
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeFetchAndValid(JNIEnv *env, jobject thiz,
                                                                     jobject callback,

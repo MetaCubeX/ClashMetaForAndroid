@@ -47,7 +47,7 @@ class ProxyViewState(
 
                     subtitle = "%s(%s)".format(
                         proxy.type,
-                        link.now.ifEmpty { "*" }
+                        compactTargetName(proxy.name, link.now).ifEmpty { "*" }
                     )
                 }
             }
@@ -123,5 +123,28 @@ class ProxyViewState(
         lastFrameTime = frameTime
 
         return invalidate
+    }
+
+    companion object {
+        private val TOKEN_SEPS = charArrayOf('-', ' ', '|', '/', '_')
+        private val TRIM_SEPS = charArrayOf('-', ' ', '|', '/', '_', '·', '(', ')')
+
+        private fun compactTargetName(groupName: String, targetName: String): String {
+            if (groupName.isEmpty() || targetName.isEmpty()) return targetName
+            val tokens = targetName.split(*TOKEN_SEPS).map { it.trim() }.filter { it.isNotEmpty() }
+            if (tokens.size <= 1) return targetName
+            var drop = 0
+            while (drop < tokens.size - 1 && tokens[drop].length >= 2 && groupName.contains(tokens[drop], true)) {
+                drop++
+            }
+            if (drop == 0) return targetName
+            var cursor = 0
+            for (i in 0 until drop) {
+                val pos = targetName.indexOf(tokens[i], cursor)
+                if (pos < 0) return targetName
+                cursor = pos + tokens[i].length
+            }
+            return targetName.substring(cursor).trimStart(*TRIM_SEPS).ifEmpty { targetName }
+        }
     }
 }

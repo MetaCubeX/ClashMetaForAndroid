@@ -138,6 +138,18 @@
             android:exported="false"
             android:label="@string/providers" />
         <activity
+            android:name=".ConnectionsActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/connections"
+            android:launchMode="singleTop" />
+        <activity
+            android:name=".RulesActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/rules"
+            android:launchMode="singleTop" />
+        <activity
             android:name=".LogsActivity"
             android:configChanges="uiMode"
             android:exported="false"

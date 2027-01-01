@@ -90,6 +90,8 @@ class AppSettingsDesign(
 
             category(R.string.service)
 
+            var fullUnitsPref: SwitchPreference? = null
+
             switch(
                 value = srvStore::dynamicNotification,
                 icon = R.drawable.ic_baseline_domain,
@@ -97,6 +99,18 @@ class AppSettingsDesign(
                 summary = R.string.show_traffic_summary
             ) {
                 enabled = !running
+                listener = OnChangedListener {
+                    fullUnitsPref?.enabled = srvStore.dynamicNotification
+                }
+            }
+
+            fullUnitsPref = switch(
+                value = srvStore::notificationFullUnits,
+                icon = R.drawable.ic_outline_label,
+                title = R.string.notification_full_units,
+                summary = R.string.notification_full_units_summary,
+            ) {
+                enabled = srvStore.dynamicNotification
             }
         }
 

@@ -12,6 +12,10 @@ interface IClashManager {
     fun queryProxyGroup(name: String, proxySort: ProxySort): ProxyGroup
     fun queryConfiguration(): UiConfiguration
     fun queryProviders(): ProviderList
+    fun queryConnections(): ConnectionSnapshot
+    fun closeConnection(id: String)
+    fun queryRules(): RuleList
+    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean
 
     fun patchSelector(group: String, name: String): Boolean
 

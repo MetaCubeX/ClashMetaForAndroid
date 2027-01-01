@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clash_notification_used_summary">사용↓%1$s ↑%2$s</string>
+    <string name="clash_notification_speed_compact">실시간 ↓ %1$s · ↑ %2$s</string>
     <string name="clash_service_status_channel">Clash 상태</string>
     <string name="profile_service_status">구성 파일 서비스 상태</string>
     <string name="profile_process_status">구성 파일 처리 상태</string>
