@@ -410,4 +410,6 @@
     <string name="copied">Copied</string>
     <string name="search_rules_hint">Filter rule type, payload, or proxy</string>
     <string name="no_rules_found">No rules</string>
+    <string name="notification_full_units">Full traffic units in notification</string>
+    <string name="notification_full_units_summary">Show KB/MB/GB in the notification header; turn off for compact K/M/G to prevent truncation</string>
 </resources>
