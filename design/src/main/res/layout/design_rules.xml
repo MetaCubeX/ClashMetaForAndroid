@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <data><variable name="self" type="com.github.kr328.clash.design.RulesDesign" /></data>
+
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:paddingStart="@{self.surface.insets.start}" android:paddingEnd="@{self.surface.insets.end}">
+
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+            android:paddingTop="@{self.surface.insets.top}" android:paddingBottom="@{self.surface.insets.bottom}">
+
+            <com.github.kr328.clash.design.view.ActivityBarLayout android:id="@+id/activity_bar_layout" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingEnd="@dimen/item_tailing_margin">
+                        <include layout="@layout/common_activity_bar"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_alignParentStart="true" android:layout_centerVertical="true" android:layout_toStartOf="@id/actions_container" />
+
+                        <LinearLayout
+                            android:id="@+id/actions_container"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true" android:layout_centerVertical="true"
+                            android:gravity="center_vertical" android:orientation="horizontal">
+                            <ImageView
+                                android:id="@+id/search_view" style="@style/ConnectionToolbarAction"
+                                android:layout_width="@dimen/item_tailing_component_size" android:layout_height="@dimen/item_tailing_component_size"
+                                android:contentDescription="@string/search" android:onClick="@{() -> self.toggleSearch()}"
+                                android:src="@drawable/ic_baseline_search" />
+                            <ImageView
+                                android:id="@+id/refresh_view" style="@style/ConnectionToolbarAction"
+                                android:layout_width="@dimen/item_tailing_component_size" android:layout_height="@dimen/item_tailing_component_size"
+                                android:layout_marginStart="4dp" android:contentDescription="@string/update"
+                                android:onClick="@{() -> self.requestRefresh()}" android:src="@drawable/ic_baseline_sync" />
+                        </LinearLayout>
+                    </RelativeLayout>
+
+                    <EditText
+                        android:id="@+id/search_input"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginBottom="8dp"
+                        android:hint="@string/search_rules_hint" android:imeOptions="actionSearch" android:inputType="text"
+                        android:maxLines="1" android:textSize="14sp" android:visibility="gone" />
+                </LinearLayout>
+            </com.github.kr328.clash.design.view.ActivityBarLayout>
+
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recycler_view" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:clipToPadding="false" android:paddingBottom="16dp" />
+                <TextView
+                    android:id="@+id/empty_view" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+                    android:text="@string/no_rules_found" android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+</layout>

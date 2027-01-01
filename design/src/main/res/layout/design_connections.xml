@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <data><variable name="self" type="com.github.kr328.clash.design.ConnectionsDesign" /></data>
+
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:id="@+id/page_root"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:paddingStart="@{self.surface.insets.start}" android:paddingEnd="@{self.surface.insets.end}">
+
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+            android:paddingTop="@{self.surface.insets.top}" android:paddingBottom="@{self.surface.insets.bottom}">
+
+            <com.github.kr328.clash.design.view.ActivityBarLayout android:id="@+id/activity_bar_layout" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingEnd="@dimen/item_tailing_margin">
+                        <include layout="@layout/common_activity_bar"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_alignParentStart="true" android:layout_centerVertical="true" android:layout_toStartOf="@id/actions_container" />
+
+                        <LinearLayout
+                            android:id="@+id/actions_container"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true" android:layout_centerVertical="true"
+                            android:gravity="center_vertical" android:orientation="horizontal">
+                            <ImageView
+                                android:id="@+id/search_view" style="@style/ConnectionToolbarAction"
+                                android:layout_width="@dimen/item_tailing_component_size" android:layout_height="@dimen/item_tailing_component_size"
+                                android:contentDescription="@string/search" android:onClick="@{() -> self.toggleSearch()}"
+                                android:src="@drawable/ic_baseline_search" />
+                            <ImageView
+                                android:id="@+id/refresh_toggle_view" style="@style/ConnectionToolbarAction"
+                                android:layout_width="@dimen/item_tailing_component_size" android:layout_height="@dimen/item_tailing_component_size"
+                                android:layout_marginStart="4dp" android:contentDescription="@string/auto_refresh"
+                                android:onClick="@{() -> self.toggleAutoRefresh()}" android:src="@drawable/ic_baseline_sync" />
+                            <ImageView
+                                android:id="@+id/close_all_view" style="@style/ConnectionToolbarAction"
+                                android:layout_width="@dimen/item_tailing_component_size" android:layout_height="@dimen/item_tailing_component_size"
+                                android:layout_marginStart="4dp" android:contentDescription="@string/close_all_connections"
+                                android:onClick="@{() -> self.requestCloseAll()}" android:src="@drawable/ic_baseline_clear_all" />
+                        </LinearLayout>
+                    </RelativeLayout>
+
+                    <EditText
+                        android:id="@+id/search_input"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:layout_marginBottom="8dp"
+                        android:hint="@string/search_connections_hint" android:imeOptions="actionSearch" android:inputType="text" android:maxLines="1"
+                        android:paddingStart="14dp" android:paddingTop="10dp" android:paddingEnd="14dp" android:paddingBottom="10dp"
+                        android:textSize="14sp" android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/telemetry_card"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+                        android:layout_marginStart="12dp" android:layout_marginTop="2dp" android:layout_marginEnd="12dp" android:layout_marginBottom="8dp"
+                        android:paddingStart="14dp" android:paddingTop="12dp" android:paddingEnd="14dp" android:paddingBottom="12dp">
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:layout_weight="1">
+                                <TextView
+                                    android:id="@+id/live_status_pill"
+                                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start|center_vertical"
+                                    android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:maxLines="1"
+                                    android:paddingStart="10dp" android:paddingTop="4dp" android:paddingEnd="10dp" android:paddingBottom="4dp" android:textSize="11.5sp" />
+                            </FrameLayout>
+                            <TextView android:id="@+id/speed_down_view" style="@style/ConnectionSpeedPill" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                            <TextView android:id="@+id/speed_up_view" style="@style/ConnectionSpeedPill" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" />
+                        </LinearLayout>
+
+                        <com.github.kr328.clash.design.component.TrafficSparklineView
+                            android:id="@+id/sparkline_view" android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_marginTop="8dp" android:layout_marginBottom="8dp" />
+                        <View android:id="@+id/telemetry_footer_divider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginBottom="8dp" />
+                        <LinearLayout android:id="@+id/telemetry_footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false" android:gravity="center_vertical" android:orientation="horizontal" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.github.kr328.clash.design.view.ActivityBarLayout>
+
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recycler_view" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:clipToPadding="false" android:paddingTop="6dp" android:paddingBottom="16dp" />
+                <TextView
+                    android:id="@+id/empty_view" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+                    android:text="@string/no_active_connections" android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+</layout>

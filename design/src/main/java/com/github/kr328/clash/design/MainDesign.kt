@@ -7,9 +7,7 @@ import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.util.trafficTotal
 import com.github.kr328.clash.design.databinding.DesignAboutBinding
 import com.github.kr328.clash.design.databinding.DesignMainBinding
-import com.github.kr328.clash.design.util.layoutInflater
-import com.github.kr328.clash.design.util.resolveThemedColor
-import com.github.kr328.clash.design.util.root
+import com.github.kr328.clash.design.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -19,6 +17,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         OpenProxy,
         OpenProfiles,
         OpenProviders,
+        OpenConnections,
         OpenLogs,
         OpenSettings,
         OpenHelp,
@@ -27,6 +26,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     private val binding = DesignMainBinding
         .inflate(context.layoutInflater, context.root, false)
+
+    private var aboutDialog: AlertDialog? = null
 
     override val root: View
         get() = binding.root
@@ -68,13 +69,12 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {
-            val binding = DesignAboutBinding.inflate(context.layoutInflater).apply {
-                this.versionName = versionName
-            }
-
-            AlertDialog.Builder(context)
-                .setView(binding.root)
-                .show()
+            if (!context.isActivityAlive || aboutDialog?.isShowing == true) return@withContext
+            val binding = DesignAboutBinding.inflate(context.layoutInflater).apply { this.versionName = versionName }
+            val dialog = AlertDialog.Builder(context).setView(binding.root).create()
+            dialog.setOnDismissListener { if (aboutDialog === dialog) aboutDialog = null }
+            aboutDialog = dialog
+            dialog.show()
         }
     }
 
@@ -83,6 +83,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
         binding.colorClashStarted = context.resolveThemedColor(com.google.android.material.R.attr.colorPrimary)
         binding.colorClashStopped = context.resolveThemedColor(R.attr.colorClashStopped)
+
+        doOnDestroyMain { aboutDialog?.dismiss(); aboutDialog = null }
     }
 
     fun request(request: Request) {

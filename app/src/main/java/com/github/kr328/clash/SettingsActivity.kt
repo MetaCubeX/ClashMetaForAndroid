@@ -2,8 +2,10 @@ package com.github.kr328.clash
 
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.design.SettingsDesign
+import com.github.kr328.clash.design.ui.ToastDuration
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
+import com.github.kr328.clash.design.R as DesignR
 
 class SettingsActivity : BaseActivity<SettingsDesign>() {
     override suspend fun main() {
@@ -26,6 +28,13 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
                             startActivity(OverrideSettingsActivity::class.intent)
                         SettingsDesign.Request.StartMetaFeature ->
                             startActivity(MetaFeatureSettingsActivity::class.intent)
+                        SettingsDesign.Request.StartRules -> {
+                            if (clashRunning) {
+                                startActivity(RulesActivity::class.intent)
+                            } else {
+                                design.showToast(DesignR.string.clash_not_running, ToastDuration.Short)
+                            }
+                        }
                     }
                 }
             }

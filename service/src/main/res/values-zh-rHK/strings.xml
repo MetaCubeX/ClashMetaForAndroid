@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clash_notification_used_summary">已用↓%1$s ↑%2$s</string>
+    <string name="clash_notification_speed_compact">即時 ↓ %1$s · ↑ %2$s</string>
     <string name="clash_service_status_channel">Clash 狀態</string>
     <string name="running">正在運行</string>
     <string name="format_update_complete">更新 %s 成功</string>

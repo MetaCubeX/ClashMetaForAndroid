@@ -6,12 +6,17 @@ import com.github.kr328.kaidl.BinderInterface
 
 @BinderInterface
 interface IClashManager {
+    fun queryCoreVersion(): String
     fun queryTunnelState(): TunnelState
     fun queryTrafficTotal(): Long
     fun queryProxyGroupNames(excludeNotSelectable: Boolean): List<String>
     fun queryProxyGroup(name: String, proxySort: ProxySort): ProxyGroup
     fun queryConfiguration(): UiConfiguration
     fun queryProviders(): ProviderList
+    fun queryConnections(): ConnectionSnapshot
+    fun closeConnection(id: String): Boolean
+    fun queryRules(): RuleList
+    fun setRuleDisabled(index: Int, disabled: Boolean): Boolean
 
     fun patchSelector(group: String, name: String): Boolean
 

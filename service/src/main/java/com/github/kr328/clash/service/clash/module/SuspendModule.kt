@@ -12,19 +12,20 @@ import kotlinx.coroutines.withContext
 
 class SuspendModule(service: Service) : Module<Unit>(service) {
     override suspend fun run() {
+        val screenToggle = receiveBroadcast(false, Channel.CONFLATED) {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+
         val interactive = service.getSystemService<PowerManager>()?.isInteractive ?: true
 
         Clash.suspendCore(!interactive)
 
-        val screenToggle = receiveBroadcast(false, Channel.CONFLATED) {
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_SCREEN_OFF)
-        }
-
         try {
             while (true) {
                 when (screenToggle.receive().action) {
-                    Intent.ACTION_SCREEN_ON -> {
+                    Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                         Clash.suspendCore(false)
 
                         Log.d("Clash resumed")

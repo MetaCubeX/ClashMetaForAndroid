@@ -224,6 +224,48 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeLoad(JNIEnv *env, jobject t
     load(_completable, _path);
 }
 
+static jmethodID m_local_api_response;
+static jclass c_local_api_response;
+
+static jobject make_local_api_response(JNIEnv *env, jint status_code, const char *data, const char *err) {
+    jstring j_data = new_string(data != NULL ? data : "");
+    if (j_data == NULL || (*env)->ExceptionCheck(env)) {
+        if (j_data != NULL) (*env)->DeleteLocalRef(env, j_data);
+        return NULL;
+    }
+    jstring j_err = err != NULL ? new_string(err) : NULL;
+    if ((err != NULL && j_err == NULL) || (*env)->ExceptionCheck(env)) {
+        if (j_err != NULL) (*env)->DeleteLocalRef(env, j_err);
+        (*env)->DeleteLocalRef(env, j_data);
+        return NULL;
+    }
+    jobject result = (*env)->NewObject(env, c_local_api_response, m_local_api_response, status_code, j_data, j_err);
+    (*env)->DeleteLocalRef(env, j_data);
+    if (j_err != NULL) (*env)->DeleteLocalRef(env, j_err);
+    return result;
+}
+
+JNIEXPORT jobject JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeCallLocalApi(JNIEnv *env, jobject thiz,
+                                                                  jstring method, jstring path, jstring body) {
+    TRACE_METHOD();
+    if (method == NULL || path == NULL)
+        return make_local_api_response(env, 0, "", "invalid local API arguments: method and path are required");
+
+    scoped_string _method = get_string(method);
+    if (_method == NULL || (*env)->ExceptionCheck(env)) return NULL;
+    scoped_string _path = get_string(path);
+    if (_path == NULL || (*env)->ExceptionCheck(env)) return NULL;
+    scoped_string _body = body != NULL ? get_string(body) : NULL;
+    if ((body != NULL && _body == NULL) || (*env)->ExceptionCheck(env)) return NULL;
+
+    int status_code = 0;
+    scoped_string resp_body = NULL;
+    scoped_string err_msg = NULL;
+    callLocalApi(_method, _path, _body, &status_code, &resp_body, &err_msg);
+    return make_local_api_response(env, (jint) status_code, resp_body, err_msg);
+}
+
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeFetchAndValid(JNIEnv *env, jobject thiz,
                                                                     jobject callback,
@@ -556,6 +598,10 @@ JNI_OnLoad(JavaVM *vm, void *reserved) {
     jclass c_fetch_callback = find_class("com/github/kr328/clash/core/bridge/FetchCallback");
     jclass c_logcat_interface = find_class("com/github/kr328/clash/core/bridge/LogcatInterface");
     jclass _c_clash_exception = find_class("com/github/kr328/clash/core/bridge/ClashException");
+    jclass _c_local_api_response = find_class("com/github/kr328/clash/core/bridge/LocalApiResponse");
+    if (!_c_local_api_response || (*env)->ExceptionCheck(env)) {
+        return JNI_ERR;
+    }
     jclass _c_content = find_class("com/github/kr328/clash/core/bridge/Content");
     jclass c_throwable = find_class("java/lang/Throwable");
     jclass c_unit = find_class("kotlin/Unit");
@@ -576,6 +622,11 @@ JNI_OnLoad(JavaVM *vm, void *reserved) {
                                               "(Ljava/lang/String;)V");
     m_clash_exception = find_method(_c_clash_exception, "<init>",
                                     "(Ljava/lang/String;)V");
+    m_local_api_response = find_method(_c_local_api_response, "<init>",
+                                       "(ILjava/lang/String;Ljava/lang/String;)V");
+    if (!m_local_api_response || (*env)->ExceptionCheck(env)) {
+        return JNI_ERR;
+    }
     m_get_message = find_method(c_throwable, "getMessage",
                                 "()Ljava/lang/String;");
     m_open = (*env)->GetStaticMethodID(env, _c_content, "open",
@@ -586,6 +637,10 @@ JNI_OnLoad(JavaVM *vm, void *reserved) {
                                                                    "Lkotlin/Unit;"));
 
     c_clash_exception = (jclass) new_global(_c_clash_exception);
+    c_local_api_response = (jclass) new_global(_c_local_api_response);
+    if (!c_local_api_response) {
+        return JNI_ERR;
+    }
     c_content = (jclass) new_global(_c_content);
     o_unit = new_global(o_unit);
 

@@ -37,6 +37,7 @@ object Bridge {
 
     external fun nativeLoad(completable: CompletableDeferred<Unit>, path: String)
     external fun nativeQueryProviders(): String
+    external fun nativeCallLocalApi(method: String, path: String, body: String?): LocalApiResponse
     external fun nativeUpdateProvider(
         completable: CompletableDeferred<Unit>,
         type: String,
