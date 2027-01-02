@@ -12,6 +12,10 @@ import com.github.kr328.clash.design.util.bindAppBarElevation
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.root
 import com.github.kr328.clash.service.store.ServiceStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppSettingsDesign(
     context: Context,
@@ -90,6 +94,15 @@ class AppSettingsDesign(
 
             category(R.string.service)
 
+            var fullUnitsPref: SwitchPreference? = null
+            var dynamicSyncJob: Job? = null
+            fun syncFullUnits() {
+                dynamicSyncJob?.cancel()
+                dynamicSyncJob = launch(Dispatchers.Main) {
+                    fullUnitsPref?.enabled = withContext(Dispatchers.IO) { srvStore.dynamicNotification }
+                }
+            }
+
             switch(
                 value = srvStore::dynamicNotification,
                 icon = R.drawable.ic_baseline_domain,
@@ -97,7 +110,17 @@ class AppSettingsDesign(
                 summary = R.string.show_traffic_summary
             ) {
                 enabled = !running
+                listener = OnChangedListener { syncFullUnits() }
             }
+
+            fullUnitsPref = switch(
+                value = srvStore::notificationFullUnits,
+                icon = R.drawable.ic_outline_label,
+                title = R.string.notification_full_units,
+                summary = R.string.notification_full_units_summary,
+            ) { enabled = false }
+
+            syncFullUnits()
         }
 
         binding.content.addView(screen.root)

@@ -18,6 +18,10 @@ class ClashManager(private val context: Context) : IClashManager,
     private val store = ServiceStore(context)
     private var logReceiver: ReceiveChannel<LogMessage>? = null
 
+    override fun queryCoreVersion(): String {
+        return Clash.coreVersion()
+    }
+
     override fun queryTunnelState(): TunnelState {
         return Clash.queryTunnelState()
     }
@@ -40,6 +44,22 @@ class ClashManager(private val context: Context) : IClashManager,
 
     override fun queryProviders(): ProviderList {
         return ProviderList(Clash.queryProviders())
+    }
+
+    override fun queryConnections(): ConnectionSnapshot {
+        return Clash.queryConnections()
+    }
+
+    override fun closeConnection(id: String): Boolean {
+        return Clash.closeConnection(id)
+    }
+
+    override fun queryRules(): RuleList {
+        return RuleList(Clash.queryRules())
+    }
+
+    override fun setRuleDisabled(index: Int, disabled: Boolean): Boolean {
+        return Clash.setRuleDisabled(index, disabled)
     }
 
     override fun queryOverride(slot: Clash.OverrideSlot): ConfigurationOverride {
